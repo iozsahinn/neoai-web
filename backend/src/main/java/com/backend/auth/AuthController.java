@@ -1,7 +1,6 @@
 package com.backend.auth;
 
 import com.backend.model.dto.LoginRequest;
-import com.backend.model.dto.RegisterRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,11 +14,6 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<String> login(@RequestBody LoginRequest request) {
         String token = securityService.login(request);
-        return ResponseEntity.ok(token);
-    }
-    @PostMapping("/register")
-    public ResponseEntity<String> register(@RequestBody RegisterRequest request) {
-        String token = securityService.register(request);
         return ResponseEntity.ok(token);
     }
 }

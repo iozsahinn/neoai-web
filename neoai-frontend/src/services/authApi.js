@@ -24,18 +24,3 @@ export async function loginUser({ username, password }) {
     throw new Error("Could not reach the server.");
   }
 }
-
-export async function registerUser(userData) {
-  try {
-    const response = await api.post("/api/v1/auth/register", userData);
-    return response.data;
-  } catch (error) {
-    console.error("Register Error:", error.message);
-
-    if (error.response) {
-      throw new Error(error.response.data?.message || "Registration failed. Please try again.");
-    }
-
-    throw new Error("Could not connect to the registration server.");
-  }
-}

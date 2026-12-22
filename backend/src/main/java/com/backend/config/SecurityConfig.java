@@ -1,10 +1,12 @@
 package com.backend.config;
 
 import com.backend.auth.JwtAuthenticationFilter;
+import com.backend.model.entity.HealthDataType;
 import com.backend.model.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -28,7 +30,13 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults()) // bu olmadan user profile çalışmıyor, Kimbilir...
                 .csrf(csrf -> csrf.disable()) // Geliştirme aşamasında kolaylık
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/v1/auth/**").permitAll() // Login ve Register herkese açık
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll() // Herkese açık tek uç
+                        // Bu uçların tamamı akciğer ultrasonu verisi okur veya yazar
+                        .requestMatchers(
+                                "/api/v1/examinations/**",
+                                "/api/v1/assets/**",
+                                "/api/v1/ai-analysis/**"
+                        ).hasAuthority(HealthDataType.ULTRASOUND.authority())
                         .anyRequest().authenticated() // Diğer her şey için token lazım
                 )
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

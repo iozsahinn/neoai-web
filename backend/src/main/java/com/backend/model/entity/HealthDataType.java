@@ -5,5 +5,10 @@ public enum HealthDataType {
     PULSE_OXIMETER,
     MRI,
     ECG,
-    CT
+    CT;
+
+    /** Bu veri türüne erişimi temsil eden Spring Security yetkisinin adı. */
+    public String authority() {
+        return "DATA_TYPE_" + name();
+    }
 }
