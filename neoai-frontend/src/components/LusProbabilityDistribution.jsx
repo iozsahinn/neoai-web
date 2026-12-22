@@ -39,7 +39,7 @@ export function LusProbabilityDistribution({
 
       <div className="lus-distribution-card">
         <div className="lus-dist-header">
-          <h3>Probability Distribution across 9 Outcomes (Total 100%)</h3>
+          <h3>Probability Distribution across {rankedResults.length} Outcomes (Total 100%)</h3>
           <span className="lus-dist-hint">Click any diagnosis in the list to inspect its decision path</span>
         </div>
 
