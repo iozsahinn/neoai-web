@@ -46,8 +46,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (userName != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             UserDetails userDetails = this.userDetailsService.loadUserByUsername(userName);
 
-            // 4. Token hala geçerli mi? (exp süresi dolmadı mı?)
-            if (jwtService.isTokenValid(jwt, userDetails)) {
+            // 4. Token hala geçerli mi? (exp süresi dolmadı mı?) Hesap hâlâ aktif mi?
+            if (userDetails.isEnabled() && jwtService.isTokenValid(jwt, userDetails)) {
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                         userDetails,
                         null,
