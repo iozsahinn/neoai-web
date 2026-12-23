@@ -11,10 +11,12 @@ services:
       - SPRING_DATASOURCE_PASSWORD=12345
       - SPRING_JPA_HIBERNATE_DDL_AUTO=validate
       - PACS_GATEWAY_URL=http://pacs-gateway:8000
+      - AI_MODULE_URL=http://ai-module:8000
       - PACS_SERVICE_KEY=${PACS_SERVICE_KEY:?backend/.env eksik}
     depends_on:
       - postgres
       - pacs-gateway
+      - ai-module
 
   postgres:
     image: postgres:16

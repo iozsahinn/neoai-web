@@ -44,6 +44,12 @@ public class ExaminationService {
         return new ExaminationDetailDTO(examinationId, patientId, study.dateTime(), prepared.expiresAt(), videos);
     }
 
+    /** Videoları hazırlamadan muayenenin PACS'taki kimliğini bulur. */
+    public ExaminationReference locate(String patientId, String examinationId) {
+        GatewayStudy study = find(patientId, examinationId);
+        return new ExaminationReference(study.studyUid(), study.dateTime());
+    }
+
     public AnalysisInput prepareForAnalysis(String patientId, String examinationId) {
         GatewayStudy study = find(patientId, examinationId);
         List<AnalysisInput.Video> videos = gateway.prepare(study.studyUid()).videos().stream()

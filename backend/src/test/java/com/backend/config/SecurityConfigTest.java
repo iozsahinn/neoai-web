@@ -82,7 +82,7 @@ class SecurityConfigTest {
                 new Endpoint(HttpMethod.GET, "/api/v1/examinations/PT-1001/Exam_1001", ""),
                 new Endpoint(HttpMethod.GET, "/api/v1/assets/list?folder=PT_1001", ""),
                 new Endpoint(HttpMethod.POST, "/api/v1/ai-analysis",
-                        "{\"examinationId\": \"EX_133\", \"patientId\": 1001}"),
+                        "{\"examinationId\": \"Exam_1001\", \"patientId\": \"PT-1001\"}"),
                 new Endpoint(HttpMethod.GET, "/api/v1/ai-analysis/3f2b8c1e-0000-4000-8000-000000000001", "")
         );
     }

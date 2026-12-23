@@ -61,6 +61,12 @@ class ExaminationServiceTest {
     }
 
     @Test
+    void locateDoesNotPrepareVideos() {
+        assertThat(service.locate("PT-1001", "Exam_1001")).isEqualTo(new ExaminationReference("1.2.3", DATE));
+        verify(gateway, never()).prepare(any());
+    }
+
+    @Test
     void examinationOfAnotherPatientIsNotFound() {
         assertThatThrownBy(() -> service.open("PT-1002", "Exam_1001")).isInstanceOf(ExaminationNotFoundException.class);
         verify(gateway, never()).prepare(any());
