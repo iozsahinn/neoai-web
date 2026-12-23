@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import {
   Box,
@@ -138,29 +139,37 @@ const LUNG_REPORT_ID = "REP-2001";
 
 function ResultCell({ examinationId, status, result, onOpen }) {
   const { kind, summary } = describeResultCell({ status, result });
-  if (kind !== "result") {
-    return { loading: "…", error: "Could not load", none: "–" }[kind];
+  if (kind === "none") {
+    return (
+      <button type="button" className="result-link is-empty" disabled>
+        No result
+      </button>
+    );
   }
+  // Not red: the examination may well have a result
+  if (kind !== "result") {
+    return { loading: "…", error: "Could not load" }[kind];
+  }
+  // The doctor's result comes first: it is the one that counts in the end
+  const rows = [
+    { source: "Doctor", top: summary.doctor },
+    { source: "AI", top: summary.ai }
+  ].filter(({ top }) => top);
+
   return (
-    <Button
-      variant="outlined"
-      size="small"
-      aria-label={`Open result of ${examinationId}`}
-      onClick={onOpen}
-      sx={{ flexDirection: "column", alignItems: "flex-start", textTransform: "none", textAlign: "left" }}
-    >
-      <Box component="span" sx={{ fontWeight: 700 }}>
-        {summary.ai}
-      </Box>
-      <Typography component="span" variant="caption" color="text.secondary">
-        {summary.source}
-      </Typography>
-      {summary.doctor ? (
-        <Typography component="span" variant="caption">
-          {summary.doctor}
-        </Typography>
-      ) : null}
-    </Button>
+    <button type="button" className="result-link" onClick={onOpen} title="Open decision tree">
+      <span className="result-link-rows">
+        {rows.map(({ source, top }) => (
+          <span key={source} className="result-link-row">
+            <span className="result-link-source">{source}</span>{" "}
+            <span className="result-link-diagnosis">{top.diagnosis}</span>{" "}
+            <span className="result-link-probability">{top.probability}</span>{" "}
+          </span>
+        ))}
+      </span>
+      <ChevronRightRoundedIcon className="result-link-arrow" fontSize="small" aria-hidden="true" />
+      <span className="result-link-hint">, open result of {examinationId}</span>
+    </button>
   );
 }
 
@@ -564,7 +573,7 @@ export function PatientQueryWorkflowPage() {
                         </Box>
                       </Button>
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>AI result</TableCell>
+                    <TableCell sx={{ fontWeight: 700 }}>Result</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>

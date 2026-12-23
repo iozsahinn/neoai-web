@@ -86,24 +86,26 @@ export function adjustmentNote({ adjustedBy, adjustedAt }) {
   return `Adjusted by ${adjustedBy || "a deleted user"}, ${formatDateTime(adjustedAt)}`;
 }
 
+// "Confirmed PTX" next to "AI" reads as if someone had confirmed the AI's result
+const LIST_NAMES = { confirmed_ptx: "Pneumothorax", possible_ptx: "Possible pneumothorax" };
+
 function topDiagnosis(nodeProbabilities) {
-  const { badge, percentage } = computeDiagnosisProbabilities(nodeProbabilities).topDiagnosis;
-  return `${badge} ${percentage}%`;
+  const { id, badge, percentage } = computeDiagnosisProbabilities(nodeProbabilities).topDiagnosis;
+  return { diagnosis: LIST_NAMES[id] || badge, probability: `${percentage}%` };
 }
 
-/** One line per source for the examination list, or null when there is no usable AI result. */
+/** The top diagnosis of each source for the examination list, or null when there is no usable AI result. */
 export function summarizeResult(result) {
   if (result?.status !== "completed") {
     return null;
   }
   return {
     ai: topDiagnosis(result.nodeProbabilities),
-    source: sourceLabel({ isMock: result.isMock }),
-    doctor: result.adjustment ? `Doctor: ${topDiagnosis(result.adjustment.nodeProbabilities)}` : null
+    doctor: result.adjustment ? topDiagnosis(result.adjustment.nodeProbabilities) : null
   };
 }
 
-/** What the "AI result" cell of an examination shows; a failed lookup is not "never analysed". */
+/** What the "Result" cell of an examination shows; a failed lookup is not "never analysed". */
 export function describeResultCell({ status, result }) {
   if (status !== "ready") {
     return { kind: status, summary: null };

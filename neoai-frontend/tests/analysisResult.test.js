@@ -90,12 +90,20 @@ test("unfinished, failed and broken analyses are not results", () => {
 
 test("summary names the AI and the doctor's diagnosis", () => {
   assert.deepEqual(summarizeResult(toAnalysisResult(adjustedDto)), {
-    ai: "RDS 80%",
-    source: "Mock AI result",
-    doctor: "Doctor: TTN 67%"
+    ai: { diagnosis: "RDS", probability: "80%" },
+    doctor: { diagnosis: "TTN", probability: "67%" }
   });
   assert.equal(summarizeResult(toAnalysisResult(completedDto())).doctor, null);
   assert.equal(summarizeResult(toAnalysisResult({ status: "FAILED" })), null);
+});
+
+test("a pneumothorax is not listed as a confirmed result", () => {
+  const listed = (changes) =>
+    summarizeResult(toAnalysisResult(completedDto({ resultData: { nodeProbabilities: { ...values, ...changes } } }))).ai
+      .diagnosis;
+  const ptx = { lungSliding: 0, aLinesSlidingAbsent: 1 };
+  assert.equal(listed({ ...ptx, lungPoint: 1 }), "Pneumothorax");
+  assert.equal(listed({ ...ptx, lungPoint: 0 }), "Possible pneumothorax");
 });
 
 test("dates are shown in the doctor's time zone", () => {
