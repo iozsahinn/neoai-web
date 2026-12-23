@@ -64,6 +64,15 @@ services:
     depends_on:
       - orthanc
 
+  # Mock AI modülü. Gerçek modül aynı istek ve yanıt biçimiyle bunun yerini alacak.
+  ai-module:
+    build: ../ai_module
+    image: neoai-ai-module
+    container_name: neoai-ai-module
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8000"
+
   # Örnek videoları PACS'a yükler: docker compose --profile seed run --rm pacs-seed
   pacs-seed:
     build: ../pacs_gateway
