@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.MediaType;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -39,7 +40,7 @@ class AiModuleIntegrationServiceTest {
 
     private static final UUID ID = UUID.randomUUID();
     private static final AnalysisInput INPUT = new AnalysisInput("1.2.3", LocalDateTime.of(2026, 1, 3, 9, 7),
-            List.of(new AnalysisInput.Video("R1", "http://ai/files/R1.mp4?signature=x")));
+            List.of(new AnalysisInput.Video("R1", "http://ai/files/R1.mp4?signature=x", "v1")));
 
     private final UsAiAnalysisRepository analyses = mock(UsAiAnalysisRepository.class);
     private final ExaminationService pacs = mock(ExaminationService.class);
@@ -90,6 +91,7 @@ class AiModuleIntegrationServiceTest {
         AiAnalysisResultDTO dto = service.getAnalysis(ID);
         assertThat(dto.getStatus()).isEqualTo(AnalysisStatus.COMPLETED);
         assertThat(dto.getResultData()).containsAllEntriesOf(result).containsEntry("analyzedRegions", List.of("R1"));
+        assertThat(dto.getResultData()).containsEntry("clipVersions", Map.of("R1", "v1"));
     }
 
     static Stream<Map<String, Object>> invalidResults() {
@@ -149,7 +151,7 @@ class AiModuleIntegrationServiceTest {
                 .andExpect(content().json("""
                         {"analysisId": "%s", "studyUid": "1.2.3",
                          "videos": [{"region": "R1", "url": "http://ai/files/R1.mp4?signature=x"}]}
-                        """.formatted(ID)))
+                        """.formatted(ID), JsonCompareMode.STRICT))
                 .andRespond(withSuccess("{\"isMock\": true}", MediaType.APPLICATION_JSON));
 
         assertThat(new AiModuleClient(builder, "http://module").analyze(ID, INPUT)).containsEntry("isMock", true);

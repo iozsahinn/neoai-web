@@ -59,7 +59,8 @@ public class ExaminationService {
         GatewayStudy study = find(patientId, examinationId);
         List<AnalysisInput.Video> videos = gateway.prepare(study.studyUid()).videos().stream()
                 .filter(GatewayPreparedStudy.Video::isReady)
-                .map(video -> new AnalysisInput.Video(video.region(), properties.aiUrl() + video.videoPath()))
+                .map(video -> new AnalysisInput.Video(
+                        video.region(), properties.aiUrl() + video.videoPath(), video.version()))
                 .toList();
         return new AnalysisInput(study.studyUid(), study.dateTime(), videos);
     }

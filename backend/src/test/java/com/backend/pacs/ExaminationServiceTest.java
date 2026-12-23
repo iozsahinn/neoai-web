@@ -57,7 +57,7 @@ class ExaminationServiceTest {
     @Test
     void analysisInputUsesAiAddressAndSkipsUnsupported() {
         assertThat(service.prepareForAnalysis("PT-1001", "Exam_1001")).isEqualTo(new AnalysisInput("1.2.3", DATE,
-                List.of(new AnalysisInput.Video("R1", "http://pacs-gateway:8000/files/1.2.3/R1.mp4?s=1"))));
+                List.of(new AnalysisInput.Video("R1", "http://pacs-gateway:8000/files/1.2.3/R1.mp4?s=1", "v1"))));
     }
 
     @Test

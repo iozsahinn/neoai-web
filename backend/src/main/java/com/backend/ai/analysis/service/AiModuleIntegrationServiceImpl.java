@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -50,6 +51,9 @@ public class AiModuleIntegrationServiceImpl implements AiModuleIntegrationServic
             // Oynatılamayan bölgeler gönderilmez; raporda hangilerinin görülmediği yazılabilsin
             Map<String, Object> stored = new HashMap<>(result);
             stored.put("analyzedRegions", input.videos().stream().map(AnalysisInput.Video::region).toList());
+            // PACS'taki video sonradan değişirse sonucun eski videoya ait olduğu anlaşılsın
+            stored.put("clipVersions", input.videos().stream()
+                    .collect(Collectors.toMap(AnalysisInput.Video::region, AnalysisInput.Video::version)));
             update(analysisUuid, AnalysisStatus.COMPLETED, stored);
         } catch (RuntimeException e) {
             // Hata metni imzalı video linki içerebilir, bu yüzden yalnızca türü yazılır
