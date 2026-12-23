@@ -42,6 +42,25 @@ services:
     volumes:
       - orthanc_data:/var/lib/orthanc/db
 
+  # Aracı modül: videoları PACS'tan SSD'ye (pacs_cache) alır, süreli linkle sunar
+  pacs-gateway:
+    build: ../pacs_gateway
+    image: neoai-pacs-gateway
+    container_name: neoai-pacs-gateway
+    restart: unless-stopped
+    environment:
+      ORTHANC_URL: http://orthanc:8042
+      ORTHANC_PASSWORD: ${ORTHANC_PASSWORD:?backend/.env eksik}
+      PACS_SERVICE_KEY: ${PACS_SERVICE_KEY:?backend/.env eksik}
+      PACS_LINK_SECRET: ${PACS_LINK_SECRET:?backend/.env eksik}
+      ALLOWED_ORIGINS: http://localhost:5173,http://localhost:3000
+    ports:
+      - "127.0.0.1:8090:8000"
+    volumes:
+      - pacs_cache:/data
+    depends_on:
+      - orthanc
+
   # Örnek videoları PACS'a yükler: docker compose --profile seed run --rm pacs-seed
   pacs-seed:
     build: ../pacs_gateway
@@ -57,3 +76,4 @@ services:
 volumes:
   postgres_data:
   orthanc_data:
+  pacs_cache:
