@@ -56,14 +56,14 @@ class PacsGatewayClientTest {
                 .andExpect(header("X-Service-Key", "key"))
                 .andRespond(withSuccess("""
                         {"studyUid": "1.2.3", "expiresAt": 1767430000, "videos": [
-                          {"region": "R1", "status": "ready", "videoPath": "/v", "thumbnailPath": "/t",
+                          {"region": "R1", "status": "ready", "version": "abc", "videoPath": "/v", "thumbnailPath": "/t",
                            "durationSeconds": 4.77, "sizeBytes": 293263},
                           {"region": "R2", "status": "unsupported"}]}
                         """, MediaType.APPLICATION_JSON));
 
         assertThat(client.prepare("1.2.3")).isEqualTo(new GatewayPreparedStudy("1.2.3", 1767430000L, List.of(
-                new GatewayPreparedStudy.Video("R1", "ready", "/v", "/t", 4.77, 293263L),
-                new GatewayPreparedStudy.Video("R2", "unsupported", null, null, null, null))));
+                new GatewayPreparedStudy.Video("R1", "ready", "abc", "/v", "/t", 4.77, 293263L),
+                new GatewayPreparedStudy.Video("R2", "unsupported", null, null, null, null, null))));
     }
 
     @Test

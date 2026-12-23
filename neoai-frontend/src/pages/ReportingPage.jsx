@@ -8,7 +8,7 @@ import { ExaminationGate } from "../components/ExaminationGate";
 import { findPatientById, getReportById } from "../services/mockApi";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
 import { useAnalysis } from "../hooks/useAnalysis";
-import { findAnalysisId, sourceLabel } from "../utils/analysisResult";
+import { findAnalysisId, missingRegionsNote, sourceLabel } from "../utils/analysisResult";
 import { burnRectanglesOnImage } from "../utils/imageOverlayUtils";
 import { computeDiagnosisProbabilities } from "../utils/lusDecisionTreeEngine";
 import { resolveReportTarget } from "../utils/reportTarget";
@@ -280,7 +280,12 @@ function ReportContent({ report, patientId, examinationId, examination }) {
   const analysisNote = {
     none: "No AI result",
     running: "AI analysis is running…",
-    completed: sourceLabel({ isSimulated: false, isMock: analysis.isMock }),
+    completed: [
+      sourceLabel({ isSimulated: false, isMock: analysis.isMock }),
+      missingRegionsNote(analysis.analyzedRegions)
+    ]
+      .filter(Boolean)
+      .join(". "),
     failed: "AI analysis failed"
   }[analysis.status];
   const highlightedRegions = regionReportRows

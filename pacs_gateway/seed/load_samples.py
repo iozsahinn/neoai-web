@@ -124,5 +124,7 @@ if __name__ == "__main__":
         base_url=os.environ["ORTHANC_URL"],
         auth=("gateway", os.environ["ORTHANC_PASSWORD"]),
         timeout=60,
+        # İlk kurulumda Orthanc kabı başlamış ama henüz dinlemiyor olabilir
+        transport=httpx.HTTPTransport(retries=6),
     ) as orthanc:
         upload_all(orthanc)

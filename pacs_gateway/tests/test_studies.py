@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.config import Settings
+from app.store import StudyStore
 from fake_orthanc import MP4, FakeOrthanc
 
 KEY = {"X-Service-Key": "key"}
@@ -151,4 +152,41 @@ def test_cleanup_removes_only_idle_studies(client, tmp_path):
     os.utime(tmp_path / "1.2.4", (now - 23 * 3600,) * 2)
     client.app.state.store.cleanup(now)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["1.2.4"]
+    assert region_of(prepare(client), "R1")["status"] == "ready"
+
+
+def test_patient_id_is_matched_exactly(client, orthanc):
+    # DICOM'da PT-1001 ile pt-1001 farklı hastalardır
+    assert client.get("/patients/pt-1001/studies", headers=KEY).json() == []
+    assert orthanc.queries and all(query.get("CaseSensitive") for query in orthanc.queries)
+
+
+def test_highest_instance_number_wins_within_one_series(client, orthanc):
+    series = orthanc.studies[UID]["series"][2]
+    series["instances"] = ["retake", series["instance"]]  # Orthanc sıra garantisi vermez
+    orthanc.instances["retake"] = (MP4 + b"\0\0", "1.2.840.10008.1.2.4.102")
+    orthanc.instance_numbers = {"retake": "10", series["instance"]: "9"}
+    assert region_of(prepare(client), "R3")["sizeBytes"] == len(MP4) + 2
+
+
+@pytest.mark.parametrize("date", ["", "bozuk"])
+def test_study_without_a_date_does_not_hide_the_others(client, orthanc, date):
+    orthanc.studies["1.2.4"]["date"] = date
+    studies = client.get("/patients/PT-1001/studies", headers=KEY).json()
+    assert [(s["examinationId"], s["dateTime"]) for s in studies] == [
+        ("Exam_1001", "2026-01-03T09:07:00"), ("Exam_1002", None)]
+
+
+def test_prepared_video_carries_its_pacs_version(client, orthanc):
+    first = region_of(prepare(client), "R1")["version"]
+    orthanc.studies[UID]["series"][0]["instance"] = "new"
+    orthanc.instances["new"] = (MP4, "1.2.840.10008.1.2.4.102")
+    assert region_of(prepare(client), "R1")["version"] == "new" != first
+
+
+def test_temporary_processing_failure_is_retried_on_next_open(client, monkeypatch):
+    real = StudyStore._make_thumbnail
+    monkeypatch.setattr(StudyStore, "_make_thumbnail", staticmethod(lambda *_: False))
+    assert region_of(prepare(client), "R1")["status"] == "unsupported"
+    monkeypatch.setattr(StudyStore, "_make_thumbnail", staticmethod(real))
     assert region_of(prepare(client), "R1")["status"] == "ready"

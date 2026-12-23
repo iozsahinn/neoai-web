@@ -20,9 +20,9 @@ CREATE TABLE IF NOT EXISTS user_allowed_data_types (
 
 CREATE TABLE IF NOT EXISTS us_examinations (
     id BIGSERIAL PRIMARY KEY,
-    external_examination_id VARCHAR(128) NOT NULL UNIQUE,
+    external_examination_id VARCHAR(128) NOT NULL,
     external_patient_id VARCHAR(64) NOT NULL,
-    examination_date TIMESTAMP NOT NULL,
+    examination_date TIMESTAMP,
     study_instance_uid VARCHAR(64) UNIQUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP

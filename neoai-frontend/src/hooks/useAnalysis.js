@@ -19,7 +19,12 @@ function toResult(analysis) {
 
   const nodeProbabilities = extractNodeProbabilities(analysis.resultData);
   return nodeProbabilities
-    ? { status: "completed", nodeProbabilities, isMock: analysis.resultData.isMock !== false }
+    ? {
+        status: "completed",
+        nodeProbabilities,
+        isMock: analysis.resultData.isMock !== false,
+        analyzedRegions: analysis.resultData.analyzedRegions
+      }
     : FAILED;
 }
 

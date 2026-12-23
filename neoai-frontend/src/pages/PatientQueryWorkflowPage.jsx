@@ -252,7 +252,8 @@ export function PatientQueryWorkflowPage() {
         if (sortConfig.key === "id") {
           comparison = left.id.localeCompare(right.id);
         } else if (sortConfig.key === "date") {
-          comparison = parseExamDate(left.date) - parseExamDate(right.date);
+          // Undated examinations count as the oldest
+          comparison = (parseExamDate(left.date).getTime() || 0) - (parseExamDate(right.date).getTime() || 0);
         } else if (sortConfig.key === "videos") {
           comparison = left.videoCount - right.videoCount;
         }
@@ -555,7 +556,7 @@ export function PatientQueryWorkflowPage() {
                                   </Button>
                                 </Box>
 
-                                <ExaminationGate patientId={patient.id} examinationId={examination.id}>
+                                <ExaminationGate patientId={patient.id} examinationId={examination.id} alwaysFresh>
                                   {({ examination: opened }) => (
                                 <TableContainer component={Box} sx={{ overflowX: "auto" }}>
                                   <Table size="small">

@@ -42,6 +42,13 @@ export function setActiveWorkflowContext(context) {
   window.sessionStorage.setItem(ACTIVE_WORKFLOW_KEY, JSON.stringify(nextContext));
 }
 
+export function clearActiveAnalysis(patientId, examinationId) {
+  const existing = getActiveWorkflowContext();
+  if (existing?.patientId === patientId && existing?.examinationId === examinationId) {
+    window.sessionStorage.setItem(ACTIVE_WORKFLOW_KEY, JSON.stringify({ ...existing, analysisId: null }));
+  }
+}
+
 export function getMaxVisitedStep(patientId, examinationId) {
   const rawValue = window.sessionStorage.getItem(getWorkflowStorageKey(patientId, examinationId));
   const parsedValue = rawValue ? Number(rawValue) : 0;

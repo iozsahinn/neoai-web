@@ -1,5 +1,8 @@
 import { mockRegionDetails } from "../data/mockData";
+import { rememberClips } from "../utils/clipVersions";
 import { mapExamination, mapSummary, needsRefresh } from "../utils/examinationMapper";
+import { resetExaminationWorkflowSession } from "../utils/resetExaminationWorkflowSession";
+import { clearActiveAnalysis } from "../utils/workflowState";
 import { api, TOKEN_STORAGE_KEY } from "./httpClient";
 
 // Opened examinations are kept so moving between workflow steps does not ask PACS again
@@ -31,8 +34,26 @@ export async function fetchExamination(patientId, examinationId, { force = false
     requestConfig
   );
   const examination = mapExamination(response.data, mockRegionDetails);
+
+  if (rememberClips(patientId, examinationId, examination)) {
+    // Frames and AI result of the old clip must not be mixed with the new one
+    resetExaminationWorkflowSession(patientId, examinationId);
+    clearActiveAnalysis(patientId, examinationId);
+    examination.clipsChanged = true;
+  } else {
+    // Stays set until the doctor has seen the notice, even if another request comes in between
+    examination.clipsChanged = Boolean(openedExaminations.get(key)?.clipsChanged);
+  }
+
   openedExaminations.set(key, examination);
   return examination;
+}
+
+export function acknowledgeClipChange(patientId, examinationId) {
+  const examination = openedExaminations.get(cacheKey(patientId, examinationId));
+  if (examination) {
+    examination.clipsChanged = false;
+  }
 }
 
 export function describeExaminationError(error) {

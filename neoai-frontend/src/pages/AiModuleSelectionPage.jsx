@@ -8,6 +8,7 @@ import { useViewerHold } from "../hooks/useViewerHold";
 import { useViewerZoom } from "../hooks/useViewerZoom";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
 import { startAnalysis } from "../services/analysisApi";
+import { notifyUserError } from "../services/errorToastBus";
 import { resetWorkflowAfterStep, setActiveWorkflowContext } from "../utils/workflowState";
 
 const regions = ["r1", "r2", "r3", "r4", "r5", "r6"];
@@ -43,13 +44,14 @@ function getMagnifierState(stageRect, imageRect, clientX, clientY, magnifierConf
   };
 }
 
-export function AiModuleSelectionPage({ examination }) {
+export function AiModuleSelectionPage({ examination, refreshExamination }) {
   const { patientId, examinationId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const magnifierPopoverRef = useRef(null);
   const viewerStageRef = useRef(null);
   const previewImageRef = useRef(null);
+  const isOpenRef = useRef(true);
   const committedAiModuleStateCacheKey = getCommittedAiModuleStateCacheKey(patientId, examinationId);
   const selectedFrameMap = location.state?.selectedFrames || location.state?.processedFrames || {};
 
@@ -274,6 +276,13 @@ export function AiModuleSelectionPage({ examination }) {
     setViewRotation(0);
   }
 
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
+
   async function handleContinue() {
     const actionLog = logSimpleAction(
       `AI Module Selected: ${selectedModuleIds.join(", ")}`,
@@ -287,7 +296,24 @@ export function AiModuleSelectionPage({ examination }) {
 
       // On failure the page stays open and httpClient shows the reason
       setIsStartingAnalysis(true);
+
+      // The AI reads the clips that are in PACS now; they must be the ones the doctor has seen
+      const latest = await refreshExamination();
+      if (!latest) {
+        notifyUserError("Could not check the examination in PACS. Try again.");
+        throw new Error("Examination check failed");
+      }
+      if (latest.clipsChanged || !isOpenRef.current) {
+        completeAction(actionLog.id, "FAILED");
+        return;
+      }
+
       const analysisId = await startAnalysis(patientId, examinationId);
+      if (!isOpenRef.current) {
+        // The doctor moved on, maybe to another examination: do not pull them back
+        completeAction(actionLog.id, "SUCCEEDED");
+        return;
+      }
       setActiveWorkflowContext({ patientId, examinationId, selectedModuleIds, analysisId });
 
       try {

@@ -56,7 +56,7 @@ function getMagnifierState(stageRect, imageRect, clientX, clientY, magnifierConf
   };
 }
 
-export function DataPreprocessingPage({ examination, onLinkError }) {
+export function DataPreprocessingPage({ examination, refreshExamination }) {
   const { patientId, examinationId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -248,7 +248,7 @@ export function DataPreprocessingPage({ examination, onLinkError }) {
     examination,
     activeRegion,
     examinationCacheKey,
-    onLinkError
+    onLinkError: refreshExamination
   });
 
   function getSelectedFrameSource(frame) {

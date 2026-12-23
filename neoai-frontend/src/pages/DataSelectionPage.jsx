@@ -69,7 +69,7 @@ function getMagnifierState(stageRect, imageRect, clientX, clientY, magnifierConf
   };
 }
 
-export function DataSelectionPage({ examination, onLinkError }) {
+export function DataSelectionPage({ examination, refreshExamination }) {
   const { patientId, examinationId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -152,7 +152,7 @@ export function DataSelectionPage({ examination, onLinkError }) {
     examination,
     activeRegion,
     examinationCacheKey,
-    onLinkError
+    onLinkError: refreshExamination
   });
 
   const activeVideo = useMemo(() => {

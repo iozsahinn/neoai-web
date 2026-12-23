@@ -15,6 +15,8 @@ class FakeOrthanc:
         self.studies = {}
         self.instances = {}
         self.calls = []
+        self.queries = []
+        self.instance_numbers = {}
         self.down = False
         self.break_download = False
         self.delay = 0
@@ -37,7 +39,8 @@ class FakeOrthanc:
         if self.down:
             raise httpx.ConnectError("down", request=request)
         if path == "/tools/find":
-            return httpx.Response(200, json=self.find(json.loads(request.content)))
+            self.queries.append(json.loads(request.content))
+            return httpx.Response(200, json=self.find(self.queries[-1]))
         _, _, instance, *rest = path.split("/")
         body, syntax = self.instances[instance]
         if rest == ["metadata", "TransferSyntax"]:
@@ -53,6 +56,11 @@ class FakeOrthanc:
 
     def find(self, body):
         query = body["Query"]
+        if body["Level"] == "Instance":
+            series = next(x for s in self.studies.values() for x in s["series"]
+                          if x["instance"] == query["SeriesInstanceUID"])
+            return [{"ID": i, "MainDicomTags": {"InstanceNumber": self.instance_numbers[i]}}
+                    for i in series["instances"]]
         found = {uid: s for uid, s in self.studies.items()
                  if query.get("PatientID", s["patient"]) == s["patient"]
                  and query.get("StudyInstanceUID", uid) == uid}
@@ -60,6 +68,7 @@ class FakeOrthanc:
             return [{"MainDicomTags": {"StudyInstanceUID": uid, "AccessionNumber": s["exam"],
                                        "StudyDate": s["date"], "StudyTime": s["time"]}}
                     for uid, s in found.items()]
-        return [{"MainDicomTags": {"SeriesDescription": x["region"], "SeriesDate": s["date"], "SeriesTime": x["time"]},
-                 "ParentStudy": uid, "Instances": [x["instance"]]}
+        return [{"MainDicomTags": {"SeriesDescription": x["region"], "SeriesDate": s["date"], "SeriesTime": x["time"],
+                                   "SeriesInstanceUID": x["instance"]},
+                 "ParentStudy": uid, "Instances": x.get("instances", [x["instance"]])}
                 for uid, s in found.items() for x in s["series"]]

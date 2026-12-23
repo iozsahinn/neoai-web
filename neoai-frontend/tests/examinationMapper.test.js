@@ -9,7 +9,7 @@ const detail = {
   date: "2026-01-03T09:07:00",
   expiresAt: 1000,
   videos: [
-    { region: "R1", name: "Exam_1001-R1", status: "ready", url: "http://v", thumbnailUrl: "http://t", durationSeconds: 4.77 },
+    { region: "R1", name: "Exam_1001-R1", status: "ready", version: "i1", url: "http://v", thumbnailUrl: "http://t", durationSeconds: 4.77 },
     { region: "R2", name: "Exam_1001-R2", status: "unsupported", url: null, thumbnailUrl: null, durationSeconds: null }
   ]
 };
@@ -23,6 +23,7 @@ test("maps backend detail to the shape pages use", () => {
   assert.deepEqual(exam.videos, [
     {
       name: "Exam_1001-R1",
+      version: "i1",
       region: "r1",
       duration: "00:05",
       thumbnail: "http://t",
@@ -64,4 +65,8 @@ test("signal examinations are not looked up in PACS and do not leak into lung re
   assert.equal(resolveReportTarget(null, signal, signal).isLus, false);
   assert.deepEqual(resolveReportTarget(null, signal, lungReport), { ...lungReport, isLus: true });
   assert.deepEqual(resolveReportTarget(null, lungReport, signal), { ...signal, isLus: false });
+});
+
+test("a missing examination date does not break the list", () => {
+  assert.equal(mapSummary({ id: "Exam_1", date: null, regions: [] }).date, "Unknown date");
 });

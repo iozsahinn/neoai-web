@@ -2,6 +2,9 @@ const REFRESH_MARGIN_SECONDS = 5 * 60;
 
 // "2026-01-03T09:07:00" -> "2026-01-03 09:07", the format the pages sort and print
 function formatDate(value) {
+  if (!value) {
+    return "Unknown date";
+  }
   return value.replace("T", " ").slice(0, 16);
 }
 
@@ -26,6 +29,7 @@ export function mapExamination(detail, mockRegionDetails) {
         const region = video.region.toLowerCase();
         return {
           name: video.name,
+          version: video.version,
           region,
           duration: formatDuration(video.durationSeconds),
           thumbnail: video.thumbnailUrl,

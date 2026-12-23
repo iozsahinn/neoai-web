@@ -89,7 +89,7 @@ class AiModuleIntegrationServiceTest {
         assertThat(savedStatuses).containsExactly(AnalysisStatus.PROCESSING, AnalysisStatus.COMPLETED);
         AiAnalysisResultDTO dto = service.getAnalysis(ID);
         assertThat(dto.getStatus()).isEqualTo(AnalysisStatus.COMPLETED);
-        assertThat(dto.getResultData()).isEqualTo(result);
+        assertThat(dto.getResultData()).containsAllEntriesOf(result).containsEntry("analyzedRegions", List.of("R1"));
     }
 
     static Stream<Map<String, Object>> invalidResults() {

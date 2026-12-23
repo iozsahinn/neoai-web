@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { extractNodeProbabilities, findAnalysisId, sourceLabel } from "../src/utils/analysisResult.js";
+import { extractNodeProbabilities, findAnalysisId, missingRegionsNote, sourceLabel } from "../src/utils/analysisResult.js";
 import { PRESET_SCENARIOS, computeDiagnosisProbabilities } from "../src/utils/lusDecisionTreeEngine.js";
 
 const values = PRESET_SCENARIOS.rds.values;
@@ -35,4 +35,10 @@ test("label names the source of the shown values", () => {
   assert.equal(sourceLabel({ isSimulated: true, isMock: true }), "Simulated values");
   assert.equal(sourceLabel({ isSimulated: false, isMock: true }), "Mock AI result");
   assert.equal(sourceLabel({ isSimulated: false, isMock: false }), "AI result");
+});
+
+test("regions the AI did not see are named", () => {
+  assert.equal(missingRegionsNote(["R1", "R2", "R3", "R4", "R5", "R6"]), "");
+  assert.equal(missingRegionsNote(["R1", "R2", "R4", "R6"]), "Not analysed: R3, R5");
+  assert.equal(missingRegionsNote(undefined), "");
 });

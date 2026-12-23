@@ -10,6 +10,7 @@ import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,7 +47,10 @@ public class AiModuleIntegrationServiceImpl implements AiModuleIntegrationServic
             }
             Map<String, Object> result = aiModuleClient.analyze(analysisUuid, input);
             requireValidProbabilities(result);
-            update(analysisUuid, AnalysisStatus.COMPLETED, result);
+            // Oynatılamayan bölgeler gönderilmez; raporda hangilerinin görülmediği yazılabilsin
+            Map<String, Object> stored = new HashMap<>(result);
+            stored.put("analyzedRegions", input.videos().stream().map(AnalysisInput.Video::region).toList());
+            update(analysisUuid, AnalysisStatus.COMPLETED, stored);
         } catch (RuntimeException e) {
             // Hata metni imzalı video linki içerebilir, bu yüzden yalnızca türü yazılır
             log.warn("Analysis {} failed: {}", analysisUuid, e.getClass().getSimpleName());

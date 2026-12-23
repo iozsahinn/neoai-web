@@ -20,6 +20,15 @@ export function findAnalysisId(target, workflowContext) {
   return (isSameExamination && workflowContext.analysisId) || null;
 }
 
+// Regions PACS could not deliver as video are left out of the analysis
+export function missingRegionsNote(analyzedRegions) {
+  if (!Array.isArray(analyzedRegions)) {
+    return "";
+  }
+  const missing = ["R1", "R2", "R3", "R4", "R5", "R6"].filter((region) => !analyzedRegions.includes(region));
+  return missing.length > 0 ? `Not analysed: ${missing.join(", ")}` : "";
+}
+
 export function sourceLabel({ isSimulated, isMock }) {
   if (isSimulated) {
     return "Simulated values";

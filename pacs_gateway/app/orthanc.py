@@ -17,13 +17,16 @@ class OrthancUnavailable(Exception):
 class Study:
     uid: str
     examination_id: str
-    date_time: datetime
+    date_time: datetime | None
     regions: list[str]
 
 
-def _parse_date_time(date: str, time: str) -> datetime:
+def _parse_date_time(date: str, time: str) -> datetime | None:
     # DICOM saati "090700" ya da "090700.123" olabilir; eksik kısım sıfır sayılır
-    return datetime.strptime(date + time.split(".")[0].ljust(6, "0"), "%Y%m%d%H%M%S")
+    try:
+        return datetime.strptime(date + time.split(".")[0].ljust(6, "0"), "%Y%m%d%H%M%S")
+    except ValueError:
+        return None  # DICOM tarihi boş olabilir; tek kayıt bütün listeyi düşürmemeli
 
 
 class OrthancClient:
@@ -31,8 +34,10 @@ class OrthancClient:
         self._http = http
 
     def _find(self, level: str, query: dict) -> list[dict]:
+        # Orthanc varsayılan olarak büyük/küçük harfi ayırmaz; "pt-1" ile "PT-1" farklı hastalardır
+        body = {"Level": level, "Query": query, "Expand": True, "CaseSensitive": True}
         try:
-            response = self._http.post("/tools/find", json={"Level": level, "Query": query, "Expand": True})
+            response = self._http.post("/tools/find", json=body)
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as error:
@@ -44,9 +49,9 @@ class OrthancClient:
             tags = study["MainDicomTags"]
             uid = tags["StudyInstanceUID"]
             found.append(Study(uid, tags.get("AccessionNumber", ""),
-                               _parse_date_time(tags["StudyDate"], tags.get("StudyTime", "")),
+                               _parse_date_time(tags.get("StudyDate", ""), tags.get("StudyTime", "")),
                                sorted(self.region_instances(uid))))
-        return sorted(found, key=lambda study: study.date_time, reverse=True)
+        return sorted(found, key=lambda study: study.date_time or datetime.min, reverse=True)
 
     def region_instances(self, study_uid: str) -> dict[str, str]:
         """Bölge -> instance kimliği. Aynı bölge iki kez çekilmişse en son çekilen alınır."""
@@ -56,9 +61,23 @@ class OrthancClient:
             region = tags.get("SeriesDescription", "").strip()
             if region not in REGIONS or not series["Instances"]:
                 continue
-            candidate = (tags.get("SeriesDate", ""), tags.get("SeriesTime", ""), series["Instances"][-1])
+            candidate = (tags.get("SeriesDate", ""), tags.get("SeriesTime", ""), self._last_instance(series))
             latest[region] = max(latest.get(region, candidate), candidate)
         return {region: instance for region, (_, _, instance) in latest.items()}
+
+    def _last_instance(self, series: dict) -> str:
+        if len(series["Instances"]) == 1:
+            return series["Instances"][0]
+
+        def number(instance: dict) -> int:
+            try:
+                return int(instance["MainDicomTags"].get("InstanceNumber", ""))
+            except ValueError:
+                return -1
+
+        # Orthanc'ın "Instances" listesi çekim sırasında olmayabilir
+        found = self._find("Instance", {"SeriesInstanceUID": series["MainDicomTags"]["SeriesInstanceUID"]})
+        return max(found, key=number)["ID"]
 
     def transfer_syntax(self, instance: str) -> str:
         try:

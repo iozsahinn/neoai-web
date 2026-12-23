@@ -71,7 +71,7 @@ def create_app(settings: Settings, transport: httpx.BaseTransport | None = None)
         if not PATIENT_ID.match(patient_id):
             raise HTTPException(400, "Invalid patient id.")
         return [{"studyUid": study.uid, "examinationId": study.examination_id,
-                 "dateTime": study.date_time.isoformat(), "regions": study.regions}
+                 "dateTime": study.date_time and study.date_time.isoformat(), "regions": study.regions}
                 for study in orthanc.studies(patient_id)]
 
     @app.post("/studies/{study_uid}/prepare", dependencies=[Depends(require_service_key)])
@@ -87,7 +87,7 @@ def create_app(settings: Settings, transport: httpx.BaseTransport | None = None)
             if not video.ready:
                 return {"region": video.region, "status": "unsupported"}
             path = f"/files/{study_uid}/{video.region}"
-            return {"region": video.region, "status": "ready",
+            return {"region": video.region, "status": "ready", "version": video.version,
                     "videoPath": sign_path(f"{path}.mp4", expires, settings.link_secret),
                     "thumbnailPath": sign_path(f"{path}.jpg", expires, settings.link_secret),
                     "durationSeconds": video.duration_seconds, "sizeBytes": video.size_bytes}

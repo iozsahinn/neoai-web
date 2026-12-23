@@ -19,15 +19,15 @@ public class UsExamination implements Examination {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    //for search
-    @Column(nullable = false, unique = true, length = 128)
+    // Accession number; hastaneler arasında tekil değildir, kaydı studyInstanceUid tanımlar
+    @Column(nullable = false, length = 128)
     private String externalExaminationId;
 
     //for serach
     @Column(nullable = false, length = 64)
     private String externalPatientId;
 
-    @Column(nullable = false)
+    // DICOM'da tarih boş olabilir
     private LocalDateTime examinationDate;
 
     // PACS'taki kaydın değişmez kimliği. Video linki saklanmaz, çünkü süresi dolar.

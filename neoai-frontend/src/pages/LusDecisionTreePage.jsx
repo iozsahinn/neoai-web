@@ -5,7 +5,7 @@ import { LusProbabilityDistribution } from "../components/LusProbabilityDistribu
 import { LusScenarioBar } from "../components/LusScenarioBar";
 import { LusSimulatorControls } from "../components/LusSimulatorControls";
 import { useAnalysis } from "../hooks/useAnalysis";
-import { findAnalysisId, sourceLabel } from "../utils/analysisResult";
+import { findAnalysisId, missingRegionsNote, sourceLabel } from "../utils/analysisResult";
 import {
   DEFAULT_AI_PROBABILITIES,
   computeDiagnosisProbabilities
@@ -66,6 +66,9 @@ export function LusDecisionTreePage() {
               {sourceLabel({ isSimulated, isMock: analysis.isMock })}
             </span>
           ) : null}
+          {!isSimulated && missingRegionsNote(analysis.analyzedRegions) ? (
+            <p className="lus-patient-summary">{missingRegionsNote(analysis.analyzedRegions)}</p>
+          ) : null}
         </div>
 
         {hasValues ? (
@@ -93,7 +96,11 @@ export function LusDecisionTreePage() {
           <button type="button" className="lus-button" onClick={handleOpenSimulator}>
             Open simulator
           </button>
-          <Link to={`/report/${reportId}`} className="lus-button">
+          <Link
+            to={`/report/${reportId}`}
+            state={{ ...location.state, patientId, examinationId }}
+            className="lus-button"
+          >
             Go to report
           </Link>
         </div>

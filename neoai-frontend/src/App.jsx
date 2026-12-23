@@ -29,7 +29,7 @@ function ExaminationRoute({ page: Page }) {
 
   return (
     <ExaminationGate patientId={patientId} examinationId={examinationId}>
-      {({ examination, refresh }) => <Page examination={examination} onLinkError={refresh} />}
+      {({ examination, refresh }) => <Page examination={examination} refreshExamination={refresh} />}
     </ExaminationGate>
   );
 }

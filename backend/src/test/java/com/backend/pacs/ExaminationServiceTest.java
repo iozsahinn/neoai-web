@@ -33,8 +33,8 @@ class ExaminationServiceTest {
         when(gateway.findStudies("PT-1001"))
                 .thenReturn(List.of(new GatewayStudy("1.2.3", "Exam_1001", DATE, List.of("R1", "R2"))));
         when(gateway.prepare("1.2.3")).thenReturn(new GatewayPreparedStudy("1.2.3", 1767430000L, List.of(
-                new GatewayPreparedStudy.Video("R1", "ready", "/files/1.2.3/R1.mp4?s=1", "/files/1.2.3/R1.jpg?s=2", 4.77, 9L),
-                new GatewayPreparedStudy.Video("R2", "unsupported", null, null, null, null))));
+                new GatewayPreparedStudy.Video("R1", "ready", "v1", "/files/1.2.3/R1.mp4?s=1", "/files/1.2.3/R1.jpg?s=2", 4.77, 9L),
+                new GatewayPreparedStudy.Video("R2", "unsupported", null, null, null, null, null))));
     }
 
     @Test
@@ -48,10 +48,10 @@ class ExaminationServiceTest {
     void openReturnsPublicLinks() {
         assertThat(service.open("PT-1001", "Exam_1001")).isEqualTo(new ExaminationDetailDTO(
                 "Exam_1001", "PT-1001", DATE, 1767430000L, List.of(
-                new ExaminationDetailDTO.Video("R1", "Exam_1001-R1", "ready",
+                new ExaminationDetailDTO.Video("R1", "Exam_1001-R1", "ready", "v1",
                         "http://localhost:8090/files/1.2.3/R1.mp4?s=1",
                         "http://localhost:8090/files/1.2.3/R1.jpg?s=2", 4.77, 9L),
-                new ExaminationDetailDTO.Video("R2", "Exam_1001-R2", "unsupported", null, null, null, null))));
+                new ExaminationDetailDTO.Video("R2", "Exam_1001-R2", "unsupported", null, null, null, null, null))));
     }
 
     @Test
@@ -64,6 +64,22 @@ class ExaminationServiceTest {
     void locateDoesNotPrepareVideos() {
         assertThat(service.locate("PT-1001", "Exam_1001")).isEqualTo(new ExaminationReference("1.2.3", DATE));
         verify(gateway, never()).prepare(any());
+    }
+
+    @Test
+    void studiesSharingAnAccessionNumberOpenSeparately() {
+        when(gateway.findStudies("PT-1001")).thenReturn(List.of(
+                new GatewayStudy("1.2.9", "Exam_1001", DATE.plusDays(1), List.of("R1")),
+                new GatewayStudy("1.2.3", "Exam_1001", DATE, List.of("R1")),
+                new GatewayStudy("1.2.7", "", DATE, List.of("R1")),
+                new GatewayStudy("1.2.8", "A/1", DATE, List.of("R1")),
+                new GatewayStudy("1.2.5", "Exam_1002", DATE, List.of("R1"))));
+
+        assertThat(service.list("PT-1001")).extracting(ExaminationSummaryDTO::id)
+                .containsExactly("1.2.9", "1.2.3", "1.2.7", "1.2.8", "Exam_1002");
+        assertThat(service.locate("PT-1001", "1.2.3").studyUid()).isEqualTo("1.2.3");
+        assertThatThrownBy(() -> service.locate("PT-1001", "Exam_1001"))
+                .isInstanceOf(ExaminationNotFoundException.class);
     }
 
     @Test
