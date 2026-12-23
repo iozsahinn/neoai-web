@@ -1,4 +1,4 @@
-import { LUS_NODES, PRESET_SCENARIOS, DEFAULT_AI_PROBABILITIES } from "../utils/lusDecisionTreeEngine";
+import { LUS_DIAGNOSES, LUS_NODES, PRESET_SCENARIOS, DEFAULT_AI_PROBABILITIES } from "../utils/lusDecisionTreeEngine";
 
 export function LusSimulatorControls({
   nodeProbs,
@@ -12,7 +12,7 @@ export function LusSimulatorControls({
         <div>
           <h3>AI Decision Support Simulator &amp; Clinical Controls</h3>
           <p className="lus-sim-subtitle">
-            Simulate real-time probability shifts across all 9 outcomes by adjusting branching likelihoods.
+            Simulate real-time probability shifts across all {LUS_DIAGNOSES.length} outcomes by adjusting branching likelihoods.
           </p>
         </div>
         <button type="button" className="lus-reset-button" onClick={onReset}>

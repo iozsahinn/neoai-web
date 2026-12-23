@@ -17,8 +17,13 @@ export const LUS_NODES = {
   },
   bProfile: {
     id: "bProfile",
-    label: "B profile with double lung point",
-    description: "Multiple B-lines with transition zone between upper and lower lung fields"
+    label: "B profile",
+    description: "Multiple B-lines indicating alveolar-interstitial fluid"
+  },
+  doubleLungPoint: {
+    id: "doubleLungPoint",
+    label: "Double lung point",
+    description: "Demarcation zone between upper aerated lung and lower fluid-filled lung"
   },
   aLinesSlidingAbsent: {
     id: "aLinesSlidingAbsent",
@@ -29,11 +34,6 @@ export const LUS_NODES = {
     id: "lungPoint",
     label: "Lung point",
     description: "Boundary where normal sliding alternates with pneumothorax pattern"
-  },
-  anechoicZone: {
-    id: "anechoicZone",
-    label: "Anechoic zone +/- Jellyfish, Sinusoid, Quad sign",
-    description: "Fluid accumulation in pleural cavity with typical acoustic signs"
   },
   bilateralConsolidation: {
     id: "bilateralConsolidation",
@@ -62,8 +62,8 @@ export const LUS_DIAGNOSES = [
     name: "TTN (Transient Tachypnea)",
     badge: "TTN",
     color: "#8b5cf6", // Purple
-    pathDescription: "Lung sliding (+) → A lines (-) → B profile w/ double lung point (+)",
-    severityNote: "Severity ranges from mild B-profile +/- 'double lung point' to 'white lung'. Typical of delayed fetal lung liquid clearance.",
+    pathDescription: "Lung sliding (+) → A lines (-) → B profile (+) → Double lung point (+)",
+    severityNote: "Severity ranges from mild B-profile with 'double lung point' to 'white lung'. Typical of delayed fetal lung liquid clearance.",
     isPathology: true
   },
   {
@@ -71,8 +71,8 @@ export const LUS_DIAGNOSES = [
     name: "MAS (Meconium Aspiration)",
     badge: "MAS",
     color: "#f59e0b", // Amber
-    pathDescription: "Lung sliding (+) → A lines (-) → B profile w/ double lung point (-)",
-    severityNote: "Severity ranges from nonspecific B-profile to irregular subpleural consolidations with air bronchograms.",
+    pathDescription: "Lung sliding (+) → A lines (-) → B profile (-)",
+    severityNote: "Severity ranges from nonspecific non-B pattern to patchy, irregular subpleural consolidations with air bronchograms.",
     isPathology: true
   },
   {
@@ -94,20 +94,11 @@ export const LUS_DIAGNOSES = [
     isPathology: true
   },
   {
-    id: "pleural_effusion",
-    name: "Pleural effusion",
-    badge: "Pleural Effusion",
-    color: "#06b6d4", // Cyan
-    pathDescription: "Lung sliding (-) → A lines (-) → Anechoic zone (+)",
-    severityNote: "Pleural fluid collection showing anechoic space with Jellyfish sign, sinusoid respiratory variation, or quad sign.",
-    isPathology: true
-  },
-  {
     id: "rds",
     name: "RDS (Respiratory Distress Syndrome)",
     badge: "RDS",
     color: "#6366f1", // Indigo
-    pathDescription: "Lung sliding (-) → A lines (-) → Anechoic (-) → Bilateral consolidation (+)",
+    pathDescription: "Lung sliding (-) → A lines (-) → Bilateral consolidation (+)",
     severityNote: "Severity ranges from B-profile to 'white lung' with static air bronchograms and lung pulse sign.",
     isPathology: true
   },
@@ -116,8 +107,8 @@ export const LUS_DIAGNOSES = [
     name: "Pneumonia",
     badge: "Pneumonia",
     color: "#f97316", // Orange
-    pathDescription: "Lung sliding (-) → A lines (-) → Anechoic (-) → Bilateral (-) → Shred sign (+)",
-    severityNote: "Irregular pleura present. B-profile present if reactive edema. (NOTE: 25% of pneumonias may have lung sliding present; deeper pneumonias may be missed).",
+    pathDescription: "B profile (+) & Double lung point (-) OR Lung sliding (-) & Shred sign (+)",
+    severityNote: "Irregular pleura and consolidations with dynamic air bronchograms. In neonates with preserved lung sliding (~25%), presents as B-profile without double lung point.",
     isPathology: true
   },
   {
@@ -125,7 +116,7 @@ export const LUS_DIAGNOSES = [
     name: "Atelectasis",
     badge: "Atelectasis",
     color: "#64748b", // Slate
-    pathDescription: "Lung sliding (-) → A lines (-) → Anechoic (-) → Bilateral (-) → Shred sign (-)",
+    pathDescription: "Lung sliding (-) → A lines (-) → Bilateral (-) → Shred sign (-)",
     severityNote: "Severity ranges from consolidation with static air bronchograms to 'white lung' with lung pulse sign in complete atelectasis.",
     isPathology: true
   }
@@ -134,11 +125,11 @@ export const LUS_DIAGNOSES = [
 export const DEFAULT_AI_PROBABILITIES = {
   lungSliding: 0.22,               // 22% sliding present, 78% absent
   aLinesSlidingPresent: 0.15,      // If sliding +, 15% A-lines +, 85% A-lines -
-  bProfile: 0.70,                  // If sliding + & A-lines -, 70% B-profile +, 30% MAS
+  bProfile: 0.75,                  // If sliding + & A-lines -, 75% B-profile +, 25% MAS
+  doubleLungPoint: 0.65,           // If B-profile +, 65% Double lung point + (TTN), 35% Double lung point - (Pneumonia)
   aLinesSlidingAbsent: 0.12,       // If sliding -, 12% A-lines +, 88% A-lines -
   lungPoint: 0.65,                 // If sliding - & A-lines +, 65% lung point +, 35% possible
-  anechoicZone: 0.10,              // If sliding - & A-lines -, 10% effusion +, 90% consolidation search
-  bilateralConsolidation: 0.78,    // If no effusion, 78% bilateral uniform (RDS), 22% shred sign search
+  bilateralConsolidation: 0.78,    // 78% bilateral uniform (RDS), 22% non-uniform (shred sign search)
   shredSign: 0.72                  // If non-uniform consolidation, 72% pneumonia, 28% atelectasis
 };
 
@@ -150,9 +141,9 @@ export const PRESET_SCENARIOS = {
       lungSliding: 0.08,
       aLinesSlidingPresent: 0.10,
       bProfile: 0.20,
+      doubleLungPoint: 0.20,
       aLinesSlidingAbsent: 0.05,
       lungPoint: 0.05,
-      anechoicZone: 0.04,
       bilateralConsolidation: 0.92,
       shredSign: 0.40
     }
@@ -164,9 +155,9 @@ export const PRESET_SCENARIOS = {
       lungSliding: 0.96,
       aLinesSlidingPresent: 0.94,
       bProfile: 0.10,
+      doubleLungPoint: 0.10,
       aLinesSlidingAbsent: 0.15,
       lungPoint: 0.02,
-      anechoicZone: 0.02,
       bilateralConsolidation: 0.05,
       shredSign: 0.05
     }
@@ -177,10 +168,10 @@ export const PRESET_SCENARIOS = {
     values: {
       lungSliding: 0.90,
       aLinesSlidingPresent: 0.08,
-      bProfile: 0.88,
+      bProfile: 0.92,
+      doubleLungPoint: 0.88,
       aLinesSlidingAbsent: 0.10,
       lungPoint: 0.05,
-      anechoicZone: 0.05,
       bilateralConsolidation: 0.20,
       shredSign: 0.15
     }
@@ -192,9 +183,9 @@ export const PRESET_SCENARIOS = {
       lungSliding: 0.02,
       aLinesSlidingPresent: 0.10,
       bProfile: 0.10,
+      doubleLungPoint: 0.10,
       aLinesSlidingAbsent: 0.95,
       lungPoint: 0.82,
-      anechoicZone: 0.02,
       bilateralConsolidation: 0.05,
       shredSign: 0.10
     }
@@ -203,12 +194,12 @@ export const PRESET_SCENARIOS = {
     id: "pneumonia",
     label: "Neonatal Pneumonia (Consolidation + Shred)",
     values: {
-      lungSliding: 0.18,
+      lungSliding: 0.40,
       aLinesSlidingPresent: 0.10,
-      bProfile: 0.30,
+      bProfile: 0.85,
+      doubleLungPoint: 0.08,
       aLinesSlidingAbsent: 0.06,
       lungPoint: 0.05,
-      anechoicZone: 0.12,
       bilateralConsolidation: 0.15,
       shredSign: 0.89
     }
@@ -216,7 +207,7 @@ export const PRESET_SCENARIOS = {
 };
 
 /**
- * Calculates the exact chain probability distribution for all 9 leaf diagnoses.
+ * Calculates the exact chain probability distribution for all leaf diagnoses.
  * Mathematical property: sum of all probabilities is exactly 1.0 (100%).
  */
 export function computeDiagnosisProbabilities(nodeProbs = DEFAULT_AI_PROBABILITIES) {
@@ -230,9 +221,13 @@ export function computeDiagnosisProbabilities(nodeProbs = DEFAULT_AI_PROBABILITI
   const pB_pos = Math.max(0, Math.min(1, nodeProbs.bProfile));
   const pB_neg = 1 - pB_pos;
 
+  const pDLP_pos = Math.max(0, Math.min(1, nodeProbs.doubleLungPoint ?? 0.65));
+  const pDLP_neg = 1 - pDLP_pos;
+
   const pNormal = pLS_pos * pA_pos_given_LS_pos;
-  const pTTN = pLS_pos * pA_neg_given_LS_pos * pB_pos;
   const pMAS = pLS_pos * pA_neg_given_LS_pos * pB_neg;
+  const pTTN = pLS_pos * pA_neg_given_LS_pos * pB_pos * pDLP_pos;
+  const pPneumoniaSliding = pLS_pos * pA_neg_given_LS_pos * pB_pos * pDLP_neg;
 
   // Branch 2: Lung sliding Absent
   const pA_pos_given_LS_neg = Math.max(0, Math.min(1, nodeProbs.aLinesSlidingAbsent));
@@ -244,21 +239,19 @@ export function computeDiagnosisProbabilities(nodeProbs = DEFAULT_AI_PROBABILITI
   const pConfirmedPTX = pLS_neg * pA_pos_given_LS_neg * pLP_pos;
   const pPossiblePTX = pLS_neg * pA_pos_given_LS_neg * pLP_neg;
 
-  const pAZ_pos = Math.max(0, Math.min(1, nodeProbs.anechoicZone));
-  const pAZ_neg = 1 - pAZ_pos;
-
-  const pPleuralEffusion = pLS_neg * pA_neg_given_LS_neg * pAZ_pos;
-
+  // Right A lines (-) goes directly to Bilateral consolidation (Anechoic zone is bypassed/always absent)
   const pBC_pos = Math.max(0, Math.min(1, nodeProbs.bilateralConsolidation));
   const pBC_neg = 1 - pBC_pos;
 
-  const pRDS = pLS_neg * pA_neg_given_LS_neg * pAZ_neg * pBC_pos;
+  const pRDS = pLS_neg * pA_neg_given_LS_neg * pBC_pos;
 
   const pSS_pos = Math.max(0, Math.min(1, nodeProbs.shredSign));
   const pSS_neg = 1 - pSS_pos;
 
-  const pPneumonia = pLS_neg * pA_neg_given_LS_neg * pAZ_neg * pBC_neg * pSS_pos;
-  const pAtelectasis = pLS_neg * pA_neg_given_LS_neg * pAZ_neg * pBC_neg * pSS_neg;
+  const pPneumoniaNonSliding = pLS_neg * pA_neg_given_LS_neg * pBC_neg * pSS_pos;
+  const pAtelectasis = pLS_neg * pA_neg_given_LS_neg * pBC_neg * pSS_neg;
+
+  const pPneumonia = pPneumoniaSliding + pPneumoniaNonSliding;
 
   const resultsMap = {
     normal: pNormal,
@@ -266,9 +259,10 @@ export function computeDiagnosisProbabilities(nodeProbs = DEFAULT_AI_PROBABILITI
     mas: pMAS,
     confirmed_ptx: pConfirmedPTX,
     possible_ptx: pPossiblePTX,
-    pleural_effusion: pPleuralEffusion,
     rds: pRDS,
     pneumonia: pPneumonia,
+    pneumoniaSliding: pPneumoniaSliding,
+    pneumoniaNonSliding: pPneumoniaNonSliding,
     atelectasis: pAtelectasis
   };
 
@@ -287,6 +281,7 @@ export function computeDiagnosisProbabilities(nodeProbs = DEFAULT_AI_PROBABILITI
     rankedResults,
     topDiagnosis: rankedResults[0],
     differentialDiagnoses: rankedResults.slice(1, 4),
-    checksum: Object.values(resultsMap).reduce((sum, val) => sum + val, 0)
+    // Sum diagnoses only: resultsMap also holds the two pneumonia sub-paths already included in `pneumonia`
+    checksum: rankedResults.reduce((sum, diag) => sum + diag.probability, 0)
   };
 }
