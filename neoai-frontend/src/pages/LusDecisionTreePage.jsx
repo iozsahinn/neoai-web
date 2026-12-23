@@ -4,11 +4,15 @@ import { LusDecisionTreeViewer } from "../components/LusDecisionTreeViewer";
 import { LusProbabilityDistribution } from "../components/LusProbabilityDistribution";
 import { LusScenarioBar } from "../components/LusScenarioBar";
 import { LusSimulatorControls } from "../components/LusSimulatorControls";
+import { useAnalysis } from "../hooks/useAnalysis";
+import { findAnalysisId, sourceLabel } from "../utils/analysisResult";
 import {
   DEFAULT_AI_PROBABILITIES,
   computeDiagnosisProbabilities
 } from "../utils/lusDecisionTreeEngine";
-import { findPatientById, getExaminationByIds, getReportById } from "../services/mockApi";
+import { findPatientById, getReportById } from "../services/mockApi";
+import { resolveReportTarget } from "../utils/reportTarget";
+import { getActiveWorkflowContext } from "../utils/workflowState";
 
 export function LusDecisionTreePage() {
   const { reportId = "REP-2001" } = useParams();
@@ -16,12 +20,17 @@ export function LusDecisionTreePage() {
   const simulatorRef = useRef(null);
 
   const report = useMemo(() => getReportById(reportId), [reportId]);
-  const patientId = location.state?.patientId || report?.patientId || "P-101";
-  const examinationId = location.state?.examinationId || report?.examinationId || "EX-1001";
-  const patient = useMemo(() => findPatientById(patientId), [patientId]);
-  const examination = useMemo(() => getExaminationByIds(patientId, examinationId), [examinationId, patientId]);
+  const workflowContext = getActiveWorkflowContext();
+  const { patientId, examinationId } = resolveReportTarget(location.state, workflowContext, report);
+  const patient = useMemo(() => findPatientById(patientId || ""), [patientId]);
+  const analysis = useAnalysis(findAnalysisId({ patientId, examinationId }, workflowContext));
 
-  const [nodeProbs, setNodeProbs] = useState(DEFAULT_AI_PROBABILITIES);
+  // null while the AI result is shown; set once the user moves a slider or picks a scenario
+  const [simulatedProbs, setSimulatedProbs] = useState(null);
+  const isSimulated = simulatedProbs !== null || analysis.status === "none";
+  const nodeProbs = simulatedProbs || analysis.nodeProbabilities || DEFAULT_AI_PROBABILITIES;
+  // Default values must never look like a result while the AI is running or has failed
+  const hasValues = isSimulated || analysis.status === "completed";
   const [selectedDiagnosisId, setSelectedDiagnosisId] = useState(null);
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(true);
 
@@ -29,15 +38,12 @@ export function LusDecisionTreePage() {
   const { topDiagnosis } = computationResult;
 
   function handleChangeNodeProb(key, nextVal) {
-    setNodeProbs((prev) => ({
-      ...prev,
-      [key]: nextVal
-    }));
+    setSimulatedProbs({ ...nodeProbs, [key]: nextVal });
   }
 
   // Clearing the selection makes the tree follow the most likely diagnosis again
   function handleApplyValues(values) {
-    setNodeProbs(values);
+    setSimulatedProbs(values);
     setSelectedDiagnosisId(null);
   }
 
@@ -52,26 +58,38 @@ export function LusDecisionTreePage() {
         <div>
           <h1>Lung ultrasound decision tree</h1>
           <p className="lus-patient-summary">
-            <strong>{patient?.fullName || "Infant Doe"}</strong> ({patient?.id || patientId}) &bull;{" "}
-            {examination?.type || "Neonatal LUS"} &bull; Report {reportId}
+            {patient?.name ? <strong>{patient.name} </strong> : null}({patientId}) &bull; {examinationId} &bull; Report{" "}
+            {reportId}
           </p>
+          {hasValues ? (
+            <span className={`lus-source${isSimulated || analysis.isMock ? " is-not-real" : ""}`} role="status">
+              {sourceLabel({ isSimulated, isMock: analysis.isMock })}
+            </span>
+          ) : null}
         </div>
 
-        <button
-          type="button"
-          className="lus-top-result"
-          style={{ "--diag-color": topDiagnosis.color }}
-          onClick={() => setSelectedDiagnosisId(null)}
-          title="Show this path in the tree"
-        >
-          <span>
-            <span className="lus-eyebrow">Most likely</span>
-            <span className="lus-top-name">{topDiagnosis.name}</span>
-          </span>
-          <strong>{topDiagnosis.formattedPercent}</strong>
-        </button>
+        {hasValues ? (
+          <button
+            type="button"
+            className="lus-top-result"
+            style={{ "--diag-color": topDiagnosis.color }}
+            onClick={() => setSelectedDiagnosisId(null)}
+            title="Show this path in the tree"
+          >
+            <span>
+              <span className="lus-eyebrow">Most likely</span>
+              <span className="lus-top-name">{topDiagnosis.name}</span>
+            </span>
+            <strong>{topDiagnosis.formattedPercent}</strong>
+          </button>
+        ) : null}
 
         <div className="lus-header-actions">
+          {simulatedProbs && analysis.status === "completed" ? (
+            <button type="button" className="lus-button" onClick={() => handleApplyValues(null)}>
+              Back to AI result
+            </button>
+          ) : null}
           <button type="button" className="lus-button" onClick={handleOpenSimulator}>
             Open simulator
           </button>
@@ -81,22 +99,37 @@ export function LusDecisionTreePage() {
         </div>
       </header>
 
-      <section className="panel lus-panel">
-        <LusScenarioBar nodeProbs={nodeProbs} onApplyScenario={handleApplyValues} />
-        <LusDecisionTreeViewer
-          nodeProbs={nodeProbs}
-          selectedDiagnosisId={selectedDiagnosisId || topDiagnosis.id}
-          onSelectDiagnosis={setSelectedDiagnosisId}
-        />
-      </section>
+      {hasValues ? (
+        <>
+          <section className="panel lus-panel">
+            <LusScenarioBar nodeProbs={nodeProbs} onApplyScenario={handleApplyValues} />
+            <LusDecisionTreeViewer
+              nodeProbs={nodeProbs}
+              selectedDiagnosisId={selectedDiagnosisId || topDiagnosis.id}
+              onSelectDiagnosis={setSelectedDiagnosisId}
+            />
+          </section>
 
-      <section className="panel lus-panel">
-        <LusProbabilityDistribution
-          computationResult={computationResult}
-          selectedDiagnosisId={selectedDiagnosisId}
-          onSelectDiagnosis={setSelectedDiagnosisId}
-        />
-      </section>
+          <section className="panel lus-panel">
+            <LusProbabilityDistribution
+              computationResult={computationResult}
+              selectedDiagnosisId={selectedDiagnosisId}
+              onSelectDiagnosis={setSelectedDiagnosisId}
+            />
+          </section>
+        </>
+      ) : (
+        <section className="panel lus-panel" role="status">
+          {analysis.status === "failed" ? (
+            <>
+              <h2>AI analysis failed</h2>
+              <p>No probabilities are available for this examination. Run the analysis again, or use the simulator.</p>
+            </>
+          ) : (
+            <h2>AI analysis is running…</h2>
+          )}
+        </section>
+      )}
 
       <section className="panel lus-panel" ref={simulatorRef}>
         <LusSimulatorControls

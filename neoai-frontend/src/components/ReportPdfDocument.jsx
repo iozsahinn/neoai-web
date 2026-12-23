@@ -149,6 +149,7 @@ export function ReportPdfDocument({ reportData }) {
     otherIndication,
     selectedModuleIds,
     regionRows,
+    analysisNote,
     diagnosisProbabilities,
     finalDiagnosis,
     treatmentRecommendation,
@@ -229,6 +230,7 @@ export function ReportPdfDocument({ reportData }) {
         {isRdsSelected ? (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>4. AI Disease Classification</Text>
+          <Text>{analysisNote}</Text>
           <View style={styles.table}>
             <View style={styles.tableRow}>
               {renderCell("Diagnosis", "76%", true)}

@@ -7,7 +7,10 @@ import { useAuth } from "../context/AuthContext";
 import { ExaminationGate } from "../components/ExaminationGate";
 import { findPatientById, getReportById } from "../services/mockApi";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
+import { useAnalysis } from "../hooks/useAnalysis";
+import { findAnalysisId, sourceLabel } from "../utils/analysisResult";
 import { burnRectanglesOnImage } from "../utils/imageOverlayUtils";
+import { computeDiagnosisProbabilities } from "../utils/lusDecisionTreeEngine";
 import { resolveReportTarget } from "../utils/reportTarget";
 import { getActiveWorkflowContext } from "../utils/workflowState";
 
@@ -70,10 +73,6 @@ function readSelectedModulesFromSession(patientId, examinationId) {
   }
 }
 
-function formatPercent(value) {
-  return `%${Math.round(value * 100)}`;
-}
-
 function getFrameImageSource(frameValue) {
   if (!frameValue) {
     return "";
@@ -112,37 +111,6 @@ function getOverallSeverity(totalScore) {
     label: "Severe Diffuse Disease Burden",
     summary: "The regional score distribution suggests advanced diffuse lung involvement."
   };
-}
-
-function getDiagnosisProbabilities(totalScore) {
-  const scores = [
-    {
-      label: "Normal lung pattern",
-      probability: totalScore <= 3 ? 0.58 : 0.08
-    },
-    {
-      label: "Respiratory Distress Syndrome (RDS)",
-      probability: totalScore >= 9 ? 0.74 : totalScore >= 5 ? 0.46 : 0.18
-    },
-    {
-      label: "Transient Tachypnea of the Newborn (TTN)",
-      probability: totalScore >= 4 && totalScore <= 10 ? 0.49 : 0.22
-    },
-    {
-      label: "Neonatal pneumonia",
-      probability: highlightedProbability(totalScore, 7, 0.37, 0.16)
-    },
-    {
-      label: "Other",
-      probability: 0.09
-    }
-  ];
-
-  return scores;
-}
-
-function highlightedProbability(totalScore, threshold, highValue, lowValue) {
-  return totalScore >= threshold ? highValue : lowValue;
 }
 
 export function ReportingPage() {
@@ -302,7 +270,19 @@ function ReportContent({ report, patientId, examinationId, examination }) {
     ? regionReportRows.reduce((sum, row) => sum + (typeof row.regionScore === "number" ? row.regionScore : 0), 0)
     : 0;
   const overallSeverity = getOverallSeverity(totalScore);
-  const diagnosisProbabilities = getDiagnosisProbabilities(totalScore);
+  // Same calculation as the decision tree page, so both always name the same diagnosis
+  const analysis = useAnalysis(findAnalysisId({ patientId, examinationId }, getActiveWorkflowContext()));
+  const diagnosisProbabilities = useMemo(
+    () => (analysis.nodeProbabilities ? computeDiagnosisProbabilities(analysis.nodeProbabilities).rankedResults : []),
+    [analysis.nodeProbabilities]
+  );
+  const isAnalysisRunning = analysis.status === "running";
+  const analysisNote = {
+    none: "No AI result",
+    running: "AI analysis is running…",
+    completed: sourceLabel({ isSimulated: false, isMock: analysis.isMock }),
+    failed: "AI analysis failed"
+  }[analysis.status];
   const highlightedRegions = regionReportRows
     .filter((row) => row.regionScore >= 2 || row.bLineCount >= 3)
     .map((row) => row.region.toUpperCase());
@@ -338,9 +318,10 @@ function ReportContent({ report, patientId, examinationId, examination }) {
       },
       selectedModuleIds,
       regionRows: regionReportRows,
+      analysisNote,
       diagnosisProbabilities: diagnosisProbabilities.map((item) => ({
-        label: item.label,
-        probability: formatPercent(item.probability)
+        label: item.name,
+        probability: item.formattedPercent
       })),
       totalScore,
       overallSeverityLabel: overallSeverity.label,
@@ -351,6 +332,7 @@ function ReportContent({ report, patientId, examinationId, examination }) {
       signedBy
     }),
     [
+      analysisNote,
       diagnosisProbabilities,
       finalDiagnosis,
       followUpRecommendation,
@@ -571,6 +553,7 @@ function ReportContent({ report, patientId, examinationId, examination }) {
           <section className="report-table-card">
             <div className="report-card" style={{ background: "transparent", border: "none", paddingBottom: 0 }}>
               <h2 className="report-card-title">4. AI Disease Classification</h2>
+              <p className="report-section-copy" role="status">{analysisNote}</p>
             </div>
             <div className="report-table-wrap">
               <table className="report-table">
@@ -582,9 +565,9 @@ function ReportContent({ report, patientId, examinationId, examination }) {
                 </thead>
                 <tbody>
                   {diagnosisProbabilities.map((item) => (
-                    <tr key={item.label}>
-                      <td>{item.label}</td>
-                      <td>{formatPercent(item.probability)}</td>
+                    <tr key={item.id}>
+                      <td>{item.name}</td>
+                      <td>{item.formattedPercent}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -695,7 +678,7 @@ function ReportContent({ report, patientId, examinationId, examination }) {
               </select>
               <button
                 className="report-button primary"
-                disabled={isExportingPdf || exportFormat === "docx"}
+                disabled={isExportingPdf || isAnalysisRunning || exportFormat === "docx"}
                 type="button"
                 onClick={exportFormat === "pdf" ? handleExportPdf : undefined}
               >

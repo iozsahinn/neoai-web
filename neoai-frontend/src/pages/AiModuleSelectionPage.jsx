@@ -7,6 +7,7 @@ import { ViewerStage } from "../components/ViewerStage";
 import { useViewerHold } from "../hooks/useViewerHold";
 import { useViewerZoom } from "../hooks/useViewerZoom";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
+import { startAnalysis } from "../services/analysisApi";
 import { resetWorkflowAfterStep, setActiveWorkflowContext } from "../utils/workflowState";
 
 const regions = ["r1", "r2", "r3", "r4", "r5", "r6"];
@@ -88,6 +89,7 @@ export function AiModuleSelectionPage({ examination }) {
   });
   const [isMagnifierActive, setIsMagnifierActive] = useState(false);
   const [viewRotation, setViewRotation] = useState(0);
+  const [isStartingAnalysis, setIsStartingAnalysis] = useState(false);
 
   const [selectedModuleIds, setSelectedModuleIds] = useState(() => {
     if (Array.isArray(location.state?.selectedModuleIds) && location.state.selectedModuleIds.length > 0) {
@@ -272,7 +274,7 @@ export function AiModuleSelectionPage({ examination }) {
     setViewRotation(0);
   }
 
-  function handleContinue() {
+  async function handleContinue() {
     const actionLog = logSimpleAction(
       `AI Module Selected: ${selectedModuleIds.join(", ")}`,
       ActionTypes.AI_ANALYSIS,
@@ -283,7 +285,10 @@ export function AiModuleSelectionPage({ examination }) {
     try {
       const nextModuleSignature = JSON.stringify(selectedModuleIds);
 
-      setActiveWorkflowContext({ patientId, examinationId, selectedModuleIds });
+      // On failure the page stays open and httpClient shows the reason
+      setIsStartingAnalysis(true);
+      const analysisId = await startAnalysis(patientId, examinationId);
+      setActiveWorkflowContext({ patientId, examinationId, selectedModuleIds, analysisId });
 
       try {
         window.sessionStorage.setItem(
@@ -313,6 +318,7 @@ export function AiModuleSelectionPage({ examination }) {
         }
       });
     } catch (error) {
+      setIsStartingAnalysis(false);
       completeAction(actionLog.id, "FAILED");
     }
   }
@@ -430,8 +436,8 @@ export function AiModuleSelectionPage({ examination }) {
                 }}
                 onMouseLeave={clearDisabledActionMessage}
               >
-                <button className="primary-button" type="button" onClick={handleContinue} disabled={selectedModuleIds.length === 0}>
-                  Continue
+                <button className="primary-button" type="button" onClick={handleContinue} disabled={selectedModuleIds.length === 0 || isStartingAnalysis}>
+                  {isStartingAnalysis ? "Starting…" : "Continue"}
                 </button>
               </span>
             }
