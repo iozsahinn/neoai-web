@@ -1,77 +1,82 @@
-import { useEffect, useState } from "react";
-import { getAnalysis } from "../services/analysisApi";
-import { extractNodeProbabilities } from "../utils/analysisResult";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { fetchLatestAnalyses, getAnalysis } from "../services/analysisApi";
+import { toAnalysisResult } from "../utils/analysisResult";
+import { FAILED, NO_ANALYSIS, UNAVAILABLE, resolveCurrentResult } from "../utils/currentResult";
 
 const POLL_INTERVAL_MS = 1000;
 const TIMEOUT_MS = 150 * 1000;
 
-const NO_ANALYSIS = { status: "none", nodeProbabilities: null, isMock: false };
-const RUNNING = { status: "running", nodeProbabilities: null, isMock: false };
-const FAILED = { status: "failed", nodeProbabilities: null, isMock: false };
+const LOADING = { status: "loading", nodeProbabilities: null, isMock: false };
 
-function toResult(analysis) {
-  if (analysis.status === "FAILED") {
-    return FAILED;
-  }
-  if (analysis.status !== "COMPLETED") {
-    return RUNNING;
-  }
-
-  const nodeProbabilities = extractNodeProbabilities(analysis.resultData);
-  return nodeProbabilities
-    ? {
-        status: "completed",
-        nodeProbabilities,
-        isMock: analysis.resultData.isMock !== false,
-        analyzedRegions: analysis.resultData.analyzedRegions
+async function pollUntilFinished(analysisId, isCurrent, onRunning) {
+  const deadline = Date.now() + TIMEOUT_MS;
+  let outcome = FAILED;
+  while (isCurrent() && Date.now() < deadline) {
+    try {
+      const result = toAnalysisResult(await getAnalysis(analysisId));
+      if (result.status !== "running") {
+        return result;
       }
-    : FAILED;
+      onRunning(result);
+      outcome = FAILED;
+    } catch (error) {
+      // The tab can remember an analysis that was deleted since; that is the same as not having one
+      if (error.response?.status === 404) {
+        return null;
+      }
+      // A refused request will not succeed later; a lost connection might
+      if (error.response && error.response.status < 500) {
+        return UNAVAILABLE;
+      }
+      outcome = UNAVAILABLE;
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, POLL_INTERVAL_MS));
+  }
+  return outcome;
 }
 
-/** Follows an AI analysis until it finishes. Status: "none", "running", "completed" or "failed". */
-export function useAnalysis(analysisId) {
-  const [state, setState] = useState({ analysisId: null, result: NO_ANALYSIS });
+async function findLastCompleted(patientId, examinationId) {
+  try {
+    return { isLoaded: true, result: (await fetchLatestAnalyses(patientId)).get(examinationId) };
+  } catch {
+    return { isLoaded: false };
+  }
+}
+
+/**
+ * The result that counts for an examination: its last completed analysis, after waiting for the given
+ * one to finish. Status: "none", "loading", "running", "completed", "failed" or "unavailable".
+ * `isPreviousResult` is true when the given analysis failed and an earlier result is shown instead.
+ */
+export function useAnalysis({ patientId, examinationId, analysisId }) {
+  const [attempt, setAttempt] = useState(0);
+  const key = [patientId, examinationId, analysisId, attempt].join("|");
+  const [state, setState] = useState({ key: "", result: LOADING });
+  const hasTarget = Boolean(patientId && examinationId);
 
   useEffect(() => {
-    if (!analysisId) {
+    if (!hasTarget) {
       return undefined;
     }
 
     let isCurrent = true;
-    let timerId;
-    const deadline = Date.now() + TIMEOUT_MS;
+    const show = (result) => isCurrent && setState({ key, result });
 
-    async function poll() {
-      let result = RUNNING;
-      try {
-        result = toResult(await getAnalysis(analysisId));
-      } catch (error) {
-        // A refused request will not succeed later; a lost connection might
-        if (error.response && error.response.status < 500) {
-          result = FAILED;
-        }
+    async function load() {
+      const given = analysisId ? await pollUntilFinished(analysisId, () => isCurrent, show) : null;
+      if (isCurrent) {
+        show(resolveCurrentResult(given, await findLastCompleted(patientId, examinationId)));
       }
-
-      if (!isCurrent) {
-        return;
-      }
-      if (result === RUNNING && Date.now() < deadline) {
-        timerId = window.setTimeout(poll, POLL_INTERVAL_MS);
-        return;
-      }
-      setState({ analysisId, result: result === RUNNING ? FAILED : result });
     }
 
-    poll();
+    load();
 
     return () => {
       isCurrent = false;
-      window.clearTimeout(timerId);
     };
-  }, [analysisId]);
+  }, [analysisId, examinationId, hasTarget, key, patientId]);
 
-  if (!analysisId) {
-    return NO_ANALYSIS;
-  }
-  return state.analysisId === analysisId ? state.result : RUNNING;
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
+  const result = !hasTarget ? NO_ANALYSIS : state.key === key ? state.result : LOADING;
+  return useMemo(() => ({ ...result, retry }), [result, retry]);
 }

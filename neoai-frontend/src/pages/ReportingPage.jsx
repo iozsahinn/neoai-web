@@ -8,9 +8,10 @@ import { ExaminationGate } from "../components/ExaminationGate";
 import { findPatientById, getReportById } from "../services/mockApi";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
 import { useAnalysis } from "../hooks/useAnalysis";
-import { findAnalysisId, missingRegionsNote, sourceLabel } from "../utils/analysisResult";
+import { compareClips } from "../utils/analysisClips";
+import { findAnalysisId } from "../utils/analysisResult";
+import { buildClassification } from "../utils/diseaseClassification";
 import { burnRectanglesOnImage } from "../utils/imageOverlayUtils";
-import { computeDiagnosisProbabilities } from "../utils/lusDecisionTreeEngine";
 import { resolveReportTarget } from "../utils/reportTarget";
 import { getActiveWorkflowContext } from "../utils/workflowState";
 
@@ -271,23 +272,21 @@ function ReportContent({ report, patientId, examinationId, examination }) {
     : 0;
   const overallSeverity = getOverallSeverity(totalScore);
   // Same calculation as the decision tree page, so both always name the same diagnosis
-  const analysis = useAnalysis(findAnalysisId({ patientId, examinationId }, getActiveWorkflowContext()));
-  const diagnosisProbabilities = useMemo(
-    () => (analysis.nodeProbabilities ? computeDiagnosisProbabilities(analysis.nodeProbabilities).rankedResults : []),
-    [analysis.nodeProbabilities]
+  const analysis = useAnalysis({
+    // Signal reports have no lung examination and no lung analysis
+    patientId: examination ? patientId : null,
+    examinationId,
+    analysisId: findAnalysisId({ patientId, examinationId }, getActiveWorkflowContext())
+  });
+  const classification = useMemo(
+    () => buildClassification(analysis, compareClips(analysis.clipVersions, examination)),
+    [analysis, examination]
   );
-  const isAnalysisRunning = analysis.status === "running";
-  const analysisNote = {
-    none: "No AI result",
-    running: "AI analysis is running…",
-    completed: [
-      sourceLabel({ isSimulated: false, isMock: analysis.isMock }),
-      missingRegionsNote(analysis.analyzedRegions)
-    ]
-      .filter(Boolean)
-      .join(". "),
-    failed: "AI analysis failed"
-  }[analysis.status];
+  // A PDF made now would miss the result
+  const isAnalysisRunning = analysis.status === "running" || analysis.status === "loading";
+  const classificationNotice = analysis.isPreviousResult
+    ? "The latest analysis failed. Showing the previous result."
+    : "";
   const highlightedRegions = regionReportRows
     .filter((row) => row.regionScore >= 2 || row.bLineCount >= 3)
     .map((row) => row.region.toUpperCase());
@@ -323,11 +322,8 @@ function ReportContent({ report, patientId, examinationId, examination }) {
       },
       selectedModuleIds,
       regionRows: regionReportRows,
-      analysisNote,
-      diagnosisProbabilities: diagnosisProbabilities.map((item) => ({
-        label: item.name,
-        probability: item.formattedPercent
-      })),
+      classification,
+      classificationNotice,
       totalScore,
       overallSeverityLabel: overallSeverity.label,
       highlightedRegions,
@@ -337,8 +333,8 @@ function ReportContent({ report, patientId, examinationId, examination }) {
       signedBy
     }),
     [
-      analysisNote,
-      diagnosisProbabilities,
+      classification,
+      classificationNotice,
       finalDiagnosis,
       followUpRecommendation,
       highlightedRegions,
@@ -557,26 +553,41 @@ function ReportContent({ report, patientId, examinationId, examination }) {
           {isRdsSelected ? (
           <section className="report-table-card">
             <div className="report-card" style={{ background: "transparent", border: "none", paddingBottom: 0 }}>
-              <h2 className="report-card-title">4. AI Disease Classification</h2>
-              <p className="report-section-copy" role="status">{analysisNote}</p>
+              <h2 className="report-card-title">4. Disease Classification</h2>
+              {classificationNotice ? <p className="report-section-copy">{classificationNotice}</p> : null}
             </div>
-            <div className="report-table-wrap">
-              <table className="report-table">
-                <thead>
-                  <tr>
-                    <th>Diagnosis</th>
-                    <th>Probability</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {diagnosisProbabilities.map((item) => (
-                    <tr key={item.id}>
-                      <td>{item.name}</td>
-                      <td>{item.formattedPercent}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="report-classification">
+              {classification.map((section) => (
+                <div key={section.title}>
+                  <h3 className="report-classification-title">{section.title}</h3>
+                  <p className="report-section-copy" role="status">{section.note}</p>
+                  {analysis.status === "unavailable" ? (
+                    <button type="button" className="report-button" onClick={analysis.retry}>
+                      Try again
+                    </button>
+                  ) : null}
+                  {section.rows.length > 0 ? (
+                    <div className="report-table-wrap">
+                      <table className="report-table">
+                        <thead>
+                          <tr>
+                            <th>Diagnosis</th>
+                            <th>Probability</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {section.rows.map((row) => (
+                            <tr key={row.id}>
+                              <td>{row.label}</td>
+                              <td>{row.probability}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : null}
+                </div>
+              ))}
             </div>
             <div style={{ padding: "12px 18px", display: "flex", justifyContent: "flex-end", background: "rgba(125, 211, 252, 0.05)", borderTop: "1px solid rgba(148, 197, 255, 0.1)" }}>
               <Link

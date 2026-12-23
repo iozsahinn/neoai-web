@@ -12,6 +12,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -57,7 +58,7 @@ class ExaminationServiceTest {
     @Test
     void analysisInputUsesAiAddressAndSkipsUnsupported() {
         assertThat(service.prepareForAnalysis("PT-1001", "Exam_1001")).isEqualTo(new AnalysisInput("1.2.3", DATE,
-                List.of(new AnalysisInput.Video("R1", "http://pacs-gateway:8000/files/1.2.3/R1.mp4?s=1"))));
+                List.of(new AnalysisInput.Video("R1", "http://pacs-gateway:8000/files/1.2.3/R1.mp4?s=1", "v1"))));
     }
 
     @Test
@@ -80,6 +81,18 @@ class ExaminationServiceTest {
         assertThat(service.locate("PT-1001", "1.2.3").studyUid()).isEqualTo("1.2.3");
         assertThatThrownBy(() -> service.locate("PT-1001", "Exam_1001"))
                 .isInstanceOf(ExaminationNotFoundException.class);
+    }
+
+    @Test
+    void studyUidsAreKeyedByExaminationId() {
+        assertThat(service.studyUidsByExaminationId("PT-1001")).containsExactly(entry("Exam_1001", "1.2.3"));
+
+        when(gateway.findStudies("PT-1001")).thenReturn(List.of(
+                new GatewayStudy("1.2.9", "Exam_1001", DATE, List.of("R1")),
+                new GatewayStudy("1.2.3", "Exam_1001", DATE, List.of("R1"))));
+        assertThat(service.studyUidsByExaminationId("PT-1001"))
+                .containsExactly(entry("1.2.9", "1.2.9"), entry("1.2.3", "1.2.3"));
+        verify(gateway, never()).prepare(any());
     }
 
     @Test

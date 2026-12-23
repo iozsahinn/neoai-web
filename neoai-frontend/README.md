@@ -16,6 +16,8 @@ NeoAi is a React frontend for an AI-assisted clinical workflow, currently focuse
 - Main menu with accessible AI assistants
 - Patient query by patient id
 - Examination list with filtering, sorting, pagination, and expandable video rows
+- Saved AI result of each examination in the list; a click opens it in the decision tree
+- Decision tree changes are saved automatically and shown in the report next to the AI result
 - Data Selection workspace for region-based ultrasound frame selection
 - Placeholder pages for:
   - Data Preprocessing

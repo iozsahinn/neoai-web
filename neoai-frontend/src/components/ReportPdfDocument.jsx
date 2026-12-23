@@ -1,4 +1,12 @@
-import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import boldFont from "../assets/fonts/DejaVuSansCondensed-Bold.ttf";
+import regularFont from "../assets/fonts/DejaVuSansCondensed.ttf";
+
+// The built-in Helvetica has no ı, ş, ğ or İ and prints other characters instead
+Font.register({
+  family: "DejaVu Sans Condensed",
+  fonts: [{ src: regularFont }, { src: boldFont, fontWeight: 700 }]
+});
 
 const styles = StyleSheet.create({
   page: {
@@ -7,7 +15,7 @@ const styles = StyleSheet.create({
     paddingBottom: 36,
     fontSize: 10,
     color: "#122033",
-    fontFamily: "Helvetica"
+    fontFamily: "DejaVu Sans Condensed"
   },
   title: {
     fontSize: 24,
@@ -63,6 +71,16 @@ const styles = StyleSheet.create({
     color: "#4b7fc0",
     marginTop: 8,
     marginBottom: 4
+  },
+  classificationRow: {
+    flexDirection: "row",
+    gap: 12
+  },
+  classificationColumn: {
+    flex: 1
+  },
+  classificationNote: {
+    marginBottom: 6
   },
   table: {
     borderWidth: 1,
@@ -149,8 +167,8 @@ export function ReportPdfDocument({ reportData }) {
     otherIndication,
     selectedModuleIds,
     regionRows,
-    analysisNote,
-    diagnosisProbabilities,
+    classification,
+    classificationNotice,
     finalDiagnosis,
     treatmentRecommendation,
     followUpRecommendation,
@@ -229,17 +247,27 @@ export function ReportPdfDocument({ reportData }) {
 
         {isRdsSelected ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>4. AI Disease Classification</Text>
-          <Text>{analysisNote}</Text>
-          <View style={styles.table}>
-            <View style={styles.tableRow}>
-              {renderCell("Diagnosis", "76%", true)}
-              {renderCell("Probability", "24%", true, true)}
-            </View>
-            {diagnosisProbabilities.map((item, index) => (
-              <View key={item.label} style={styles.tableRow}>
-                {renderCell(item.label, "76%", false, false, index === diagnosisProbabilities.length - 1)}
-                {renderCell(item.probability, "24%", false, true, index === diagnosisProbabilities.length - 1)}
+          <Text style={styles.sectionTitle}>4. Disease Classification</Text>
+          {classificationNotice ? <Text>{classificationNotice}</Text> : null}
+          <View style={styles.classificationRow}>
+            {classification.map((section) => (
+              <View key={section.title} style={styles.classificationColumn}>
+                <Text style={styles.moduleHeading}>{section.title}</Text>
+                <Text style={styles.classificationNote}>{section.note}</Text>
+                {section.rows.length > 0 ? (
+                  <View style={styles.table}>
+                    <View style={styles.tableRow}>
+                      {renderCell("Diagnosis", "70%", true)}
+                      {renderCell("Probability", "30%", true, true)}
+                    </View>
+                    {section.rows.map((row, index) => (
+                      <View key={row.id} style={styles.tableRow}>
+                        {renderCell(row.label, "70%", false, false, index === section.rows.length - 1)}
+                        {renderCell(row.probability, "30%", false, true, index === section.rows.length - 1)}
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
               </View>
             ))}
           </View>

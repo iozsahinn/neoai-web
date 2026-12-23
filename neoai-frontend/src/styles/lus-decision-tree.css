@@ -59,6 +59,11 @@
   border-color: var(--accent);
 }
 
+.lus-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Header */
 .lus-page-header {
   display: flex;
@@ -99,6 +104,28 @@
 .lus-source.is-not-real {
   border-color: rgba(251, 191, 36, 0.6);
   color: #fbbf24;
+}
+
+.lus-save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 12px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.lus-save-state.is-error,
+.lus-notice {
+  color: #fbbf24;
+}
+
+.lus-save-state button {
+  text-decoration: underline;
+}
+
+.lus-notice {
+  margin-top: 6px;
 }
 
 .lus-top-result {
@@ -420,6 +447,17 @@
 
 .lus-simulator .lus-scenarios {
   margin: 18px 0 24px;
+}
+
+.lus-sim-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.lus-sim-fields:disabled {
+  opacity: 0.5;
 }
 
 .lus-sliders-grid {

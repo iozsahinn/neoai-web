@@ -18,14 +18,19 @@ public class AiModuleClient {
         this.restClient = builder.baseUrl(moduleUrl).build();
     }
 
-    private record AnalyzeRequest(UUID analysisId, String studyUid, List<AnalysisInput.Video> videos) {
+    private record AnalyzeRequest(UUID analysisId, String studyUid, List<Video> videos) {
+        record Video(String region, String url) {
+        }
     }
 
     public Map<String, Object> analyze(UUID analysisUuid, AnalysisInput input) {
+        List<AnalyzeRequest.Video> videos = input.videos().stream()
+                .map(video -> new AnalyzeRequest.Video(video.region(), video.url()))
+                .toList();
         return restClient.post()
                 .uri("/analyze")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new AnalyzeRequest(analysisUuid, input.studyUid(), input.videos()))
+                .body(new AnalyzeRequest(analysisUuid, input.studyUid(), videos))
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() {
                 });

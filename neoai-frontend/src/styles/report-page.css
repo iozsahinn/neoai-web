@@ -327,6 +327,17 @@
   overflow: hidden;
 }
 
+.report-classification {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+  padding: 0 18px 18px;
+}
+
+.report-classification-title {
+  margin: 0 0 4px;
+}
+
 .report-table-wrap {
   overflow-x: auto;
 }
