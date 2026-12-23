@@ -64,6 +64,16 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 4
   },
+  classificationRow: {
+    flexDirection: "row",
+    gap: 12
+  },
+  classificationColumn: {
+    flex: 1
+  },
+  classificationNote: {
+    marginBottom: 6
+  },
   table: {
     borderWidth: 1,
     borderColor: "#cfd6df",
@@ -149,8 +159,8 @@ export function ReportPdfDocument({ reportData }) {
     otherIndication,
     selectedModuleIds,
     regionRows,
-    analysisNote,
-    diagnosisProbabilities,
+    classification,
+    classificationNotice,
     finalDiagnosis,
     treatmentRecommendation,
     followUpRecommendation,
@@ -229,17 +239,27 @@ export function ReportPdfDocument({ reportData }) {
 
         {isRdsSelected ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>4. AI Disease Classification</Text>
-          <Text>{analysisNote}</Text>
-          <View style={styles.table}>
-            <View style={styles.tableRow}>
-              {renderCell("Diagnosis", "76%", true)}
-              {renderCell("Probability", "24%", true, true)}
-            </View>
-            {diagnosisProbabilities.map((item, index) => (
-              <View key={item.label} style={styles.tableRow}>
-                {renderCell(item.label, "76%", false, false, index === diagnosisProbabilities.length - 1)}
-                {renderCell(item.probability, "24%", false, true, index === diagnosisProbabilities.length - 1)}
+          <Text style={styles.sectionTitle}>4. Disease Classification</Text>
+          {classificationNotice ? <Text>{classificationNotice}</Text> : null}
+          <View style={styles.classificationRow}>
+            {classification.map((section) => (
+              <View key={section.title} style={styles.classificationColumn}>
+                <Text style={styles.moduleHeading}>{section.title}</Text>
+                <Text style={styles.classificationNote}>{section.note}</Text>
+                {section.rows.length > 0 ? (
+                  <View style={styles.table}>
+                    <View style={styles.tableRow}>
+                      {renderCell("Diagnosis", "70%", true)}
+                      {renderCell("Probability", "30%", true, true)}
+                    </View>
+                    {section.rows.map((row, index) => (
+                      <View key={row.id} style={styles.tableRow}>
+                        {renderCell(row.label, "70%", false, false, index === section.rows.length - 1)}
+                        {renderCell(row.probability, "30%", false, true, index === section.rows.length - 1)}
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
               </View>
             ))}
           </View>

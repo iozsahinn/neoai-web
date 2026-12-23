@@ -9,7 +9,7 @@ Kullanıcıyla Türkçe konuş; yaptığın değişiklikleri nedenleriyle, öğr
   - `auth/`, `config/`: JWT ile stateless güvenlik, CORS. Giriş dışındaki her uç token, hasta verisi uçları ayrıca `ULTRASOUND` yetkisi ister.
   - `model/`: kullanıcı ve muayene entity'leri, repository'ler, `/api/v1/users`.
   - `pacs/`: `/api/v1/examinations`. Muayene listesini ve video linklerini aracı modülden alır.
-  - `ai/analysis/`: `/api/v1/ai-analysis`. Analizi arka planda yürütür, AI modülünün 8 olasılığını `result_data` alanına yazar.
+  - `ai/analysis/`: `/api/v1/ai-analysis`. Analizi arka planda yürütür, AI modülünün 8 olasılığını `result_data` alanına yazar. Doktorun simülatörde değiştirdiği değerler aynı satırdaki `adjusted_*` sütunlarında durur; AI sonucunu değiştirmez.
 - `backend/docker/postgres/init/01-init.sql`: veritabanı şeması ve örnek veriler.
 - `pacs_gateway/`: aracı modül (FastAPI). Muayene açılınca videoları Orthanc'tan (PACS) SSD'ye alır, 60 dakikalık imzalı linkle sunar. `seed/` örnek videoları DICOM'a çevirip yükler.
 - `ai_module/`: mock AI modülü (FastAPI). Gerçek modülün uyacağı sözleşme `ai_module/README.md` içinde.
@@ -24,6 +24,9 @@ Kullanıcıyla Türkçe konuş; yaptığın değişiklikleri nedenleriyle, öğr
 - Asıl kayıt PACS'tadır (`orthanc_data` volume'u). SSD'deki kopya (`pacs_cache`) geçicidir; bir süre kullanılmazsa silinir, muayene açılınca yeniden çekilir.
 - Muayene kimliği accession number'dır; boşsa, URL'ye uygun değilse ya da hastada tekrar ediyorsa yerine StudyInstanceUID kullanılır (`ExaminationService.idOf`). Hasta kimliğinde büyük/küçük harf ayrılır.
 - Videonun `version` alanı PACS'taki kaydın kimliğidir. Değişirse frontend eski kareleri ve AI sonucunu siler, doktoru uyarır (`examinationApi.js`, `ExaminationGate.jsx`). Eski kareyle yeni AI sonucu bir arada gösterilmemeli.
+- Muayenenin geçerli sonucu son **tamamlanan** analizdir; önceki satırlar veritabanında kalır ama gösterilmez. Yeni analiz doktor değişikliğini sıfırlar.
+- Analizin kullandığı videolar `result_data.clipVersions` içindedir. PACS'takilerle aynı değilse ya da bu bilgi yoksa rapor sonucu kullanmaz (`diseaseClassification.js`).
+- Ağaçtaki değişiklikler kendiliğinden kaydolur (`utils/autosave.js`, `useAdjustmentAutosave.js`). Raporda "Doctor's result" olarak AI sonucundan ayrı görünür.
 - Oynatılamayan bölge AI'a gönderilmez; rapor bunu `analyzedRegions` alanından "Not analysed: …" diye yazar.
 
 **Gerçek ve mock ayrımı:** Giriş, profil, kullanıcı yönetimi, ultrason muayeneleri, videolar ve AI analizi backend'e bağlı. Hasta adı ve demografik bilgiler, bölge başına RDS skoru ve B-line sayısı, nabız oksimetresi ve EKG verisi `src/services/mockApi.js` ile `src/data/mockData.js` dosyalarından gelir. AI sonucu mock modülden gelir ve ekranda öyle etiketlenir. `systemApi.js` içindeki `/api/health` ve `/api/logs` uçları backend'de yok.
@@ -52,7 +55,7 @@ npm.cmd run build
 
 - Servisler `restart: unless-stopped` ile çalışır: Docker açılınca kendiliğinden başlar, elle durdurulan servis kapalı kalır. Videolar ve veritabanı volume'da olduğu için yeniden başlatmada ve `docker compose down` sonrasında korunur; örnekleri tekrar yüklemek gerekmez.
 - Portlar: Orthanc 8043 (web, kullanıcı `gateway`) ve 4243 (DICOM), aracı modül 8090, AI modülü 8001. Hepsi yalnızca bu bilgisayardan erişilir.
-- 2026-12-23'ten önce kurulmuş veritabanına `backend/docker/postgres/migrations/` içindeki betik uygulanmalı.
+- Önceden kurulmuş veritabanına `backend/docker/postgres/migrations/` içindeki betikler uygulanmalı.
 - Demo hesapları `backend/DOCKER.md` içinde.
 - Değişiklikten sonra `npm.cmd run build` ve ilgili testleri çalıştır (depo kökünde; lint yok):
 
@@ -75,4 +78,4 @@ Projenin sürümü **Java 21**: Dockerfile, backend README ve çalışma loglar�
 - `docker compose down -v` veritabanını ve PACS'taki kayıtları siler; önce sor.
 - Entity değişirse `01-init.sql` dosyasını da güncelle: Docker'daki backend şemayı `validate` ile denetler ve uyuşmazsa açılmaz. SQL yalnızca boş volume'da çalışır.
 - Backend'e giden istekleri `httpClient.js` içindeki `api` ile yap.
-- Karar ağacında düğüm veya tanı değişirse motoru, senaryoları, SVG çizimini ve simülatör metinlerini, AI sözleşmesini (`ai_module/`) ve backend'deki `TREE_NODES` listesini birlikte güncelle. Tanı olasılıklarının toplamı 1 olmalı.
+- Karar ağacında düğüm veya tanı değişirse motoru, senaryoları, SVG çizimini ve simülatör metinlerini, AI sözleşmesini (`ai_module/`) ve backend'deki `TREE_NODES` listesini (`TreeProbabilities.java`) birlikte güncelle. Tanı olasılıklarının toplamı 1 olmalı.
