@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  describeResultCell,
   extractNodeProbabilities,
   findAnalysisId,
   formatDateTime,
@@ -104,4 +105,12 @@ test("dates are shown in the doctor's time zone", () => {
   if (previous === undefined) delete process.env.TZ;
   else process.env.TZ = previous;
   assert.equal(formatDateTime(null), "Unknown date");
+});
+
+test("a failed lookup never looks like an examination without analysis", () => {
+  const result = toAnalysisResult(adjustedDto);
+  assert.equal(describeResultCell({ status: "error", result: undefined }).kind, "error");
+  assert.equal(describeResultCell({ status: "loading", result: undefined }).kind, "loading");
+  assert.equal(describeResultCell({ status: "ready", result: undefined }).kind, "none");
+  assert.deepEqual(describeResultCell({ status: "ready", result }), { kind: "result", summary: summarizeResult(result) });
 });

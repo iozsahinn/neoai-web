@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import {
   Box,
@@ -24,7 +24,9 @@ import {
 } from "@mui/material";
 import { ExaminationGate } from "../components/ExaminationGate";
 import { describeExaminationError, fetchExaminations } from "../services/examinationApi";
+import { fetchLatestAnalyses } from "../services/analysisApi";
 import { findPatientById } from "../services/mockApi";
+import { describeResultCell } from "../utils/analysisResult";
 import { resetExaminationWorkflowSession } from "../utils/resetExaminationWorkflowSession";
 import { getActiveWorkflowContext, resetWorkflowAfterStep, setActiveWorkflowContext } from "../utils/workflowState";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
@@ -130,10 +132,44 @@ async function loadPatient(patientId) {
   return { id: knownPatient?.id || patientId, name: knownPatient?.name, examinations };
 }
 
+const LOADING_RESULTS = { status: "loading", byExamination: new Map() };
+// A lung report: the active one may belong to a pulse oximeter or ECG examination
+const LUNG_REPORT_ID = "REP-2001";
+
+function ResultCell({ examinationId, status, result, onOpen }) {
+  const { kind, summary } = describeResultCell({ status, result });
+  if (kind !== "result") {
+    return { loading: "…", error: "Could not load", none: "–" }[kind];
+  }
+  return (
+    <Button
+      variant="outlined"
+      size="small"
+      aria-label={`Open result of ${examinationId}`}
+      onClick={onOpen}
+      sx={{ flexDirection: "column", alignItems: "flex-start", textTransform: "none", textAlign: "left" }}
+    >
+      <Box component="span" sx={{ fontWeight: 700 }}>
+        {summary.ai}
+      </Box>
+      <Typography component="span" variant="caption" color="text.secondary">
+        {summary.source}
+      </Typography>
+      {summary.doctor ? (
+        <Typography component="span" variant="caption">
+          {summary.doctor}
+        </Typography>
+      ) : null}
+    </Button>
+  );
+}
+
 export function PatientQueryWorkflowPage() {
+  const navigate = useNavigate();
   const savedPageState = getInitialPageState();
   const [query, setQuery] = useState(savedPageState?.query || "PT-1001");
   const [patient, setPatient] = useState(null);
+  const [results, setResults] = useState(LOADING_RESULTS);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const latestSearchRef = useRef(0);
@@ -182,7 +218,30 @@ export function PatientQueryWorkflowPage() {
     setPatient(found);
     setLoadError(errorMessage);
     setIsLoading(false);
+    if (found) {
+      loadResults(patientId, searchId);
+    }
     return Boolean(found);
+  }
+
+  // The list does not wait for the saved results
+  async function loadResults(patientId, searchId) {
+    setResults(LOADING_RESULTS);
+    let loaded;
+    try {
+      loaded = { status: "ready", byExamination: await fetchLatestAnalyses(patientId) };
+    } catch {
+      loaded = { status: "error", byExamination: new Map() };
+    }
+    if (searchId === latestSearchRef.current) {
+      setResults(loaded);
+    }
+  }
+
+  function handleOpenResult(patientId, examinationId) {
+    const { analysisId } = results.byExamination.get(examinationId);
+    setActiveWorkflowContext({ patientId, examinationId, analysisId });
+    navigate(`/decision-tree/${LUNG_REPORT_ID}`, { state: { patientId, examinationId } });
   }
 
   useEffect(() => {
@@ -505,6 +564,7 @@ export function PatientQueryWorkflowPage() {
                         </Box>
                       </Button>
                     </TableCell>
+                    <TableCell sx={{ fontWeight: 700 }}>AI result</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -539,9 +599,17 @@ export function PatientQueryWorkflowPage() {
                           <TableCell>{formatExamDate(examination.date)}</TableCell>
                           <TableCell>{examination.videoCount}
                           </TableCell>
+                          <TableCell>
+                            <ResultCell
+                              examinationId={examination.id}
+                              status={results.status}
+                              result={results.byExamination.get(examination.id)}
+                              onOpen={() => handleOpenResult(patient.id, examination.id)}
+                            />
+                          </TableCell>
                         </TableRow>
                         <TableRow>
-                          <TableCell colSpan={4} style={{ paddingBottom: 0, paddingTop: 0 }}>
+                          <TableCell colSpan={5} style={{ paddingBottom: 0, paddingTop: 0 }}>
                             <Collapse in={isExpanded} timeout="auto" unmountOnExit>
                               <Box sx={{ margin: 1 }}>
                                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>

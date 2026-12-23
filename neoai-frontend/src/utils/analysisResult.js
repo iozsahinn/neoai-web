@@ -102,3 +102,12 @@ export function summarizeResult(result) {
     doctor: result.adjustment ? `Doctor: ${topDiagnosis(result.adjustment.nodeProbabilities)}` : null
   };
 }
+
+/** What the "AI result" cell of an examination shows; a failed lookup is not "never analysed". */
+export function describeResultCell({ status, result }) {
+  if (status !== "ready") {
+    return { kind: status, summary: null };
+  }
+  const summary = summarizeResult(result);
+  return { kind: summary ? "result" : "none", summary };
+}
