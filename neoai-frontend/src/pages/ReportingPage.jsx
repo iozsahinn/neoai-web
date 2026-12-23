@@ -4,9 +4,15 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { ReportPdfDocument } from "../components/ReportPdfDocument";
 import { aiRegionResults } from "../data/mockData";
 import { useAuth } from "../context/AuthContext";
-import { findPatientById, getExaminationByIds, getReportById } from "../services/mockApi";
+import { ExaminationGate } from "../components/ExaminationGate";
+import { findPatientById, getReportById } from "../services/mockApi";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
+import { useAnalysis } from "../hooks/useAnalysis";
+import { findAnalysisId, missingRegionsNote, sourceLabel } from "../utils/analysisResult";
 import { burnRectanglesOnImage } from "../utils/imageOverlayUtils";
+import { computeDiagnosisProbabilities } from "../utils/lusDecisionTreeEngine";
+import { resolveReportTarget } from "../utils/reportTarget";
+import { getActiveWorkflowContext } from "../utils/workflowState";
 
 const regions = ["r1", "r2", "r3", "r4", "r5", "r6"];
 const moduleLabelMap = {
@@ -67,10 +73,6 @@ function readSelectedModulesFromSession(patientId, examinationId) {
   }
 }
 
-function formatPercent(value) {
-  return `%${Math.round(value * 100)}`;
-}
-
 function getFrameImageSource(frameValue) {
   if (!frameValue) {
     return "";
@@ -111,46 +113,36 @@ function getOverallSeverity(totalScore) {
   };
 }
 
-function getDiagnosisProbabilities(totalScore) {
-  const scores = [
-    {
-      label: "Normal lung pattern",
-      probability: totalScore <= 3 ? 0.58 : 0.08
-    },
-    {
-      label: "Respiratory Distress Syndrome (RDS)",
-      probability: totalScore >= 9 ? 0.74 : totalScore >= 5 ? 0.46 : 0.18
-    },
-    {
-      label: "Transient Tachypnea of the Newborn (TTN)",
-      probability: totalScore >= 4 && totalScore <= 10 ? 0.49 : 0.22
-    },
-    {
-      label: "Neonatal pneumonia",
-      probability: highlightedProbability(totalScore, 7, 0.37, 0.16)
-    },
-    {
-      label: "Other",
-      probability: 0.09
-    }
-  ];
-
-  return scores;
-}
-
-function highlightedProbability(totalScore, threshold, highValue, lowValue) {
-  return totalScore >= threshold ? highValue : lowValue;
-}
-
 export function ReportingPage() {
   const { reportId } = useParams();
   const location = useLocation();
-  const { token: user } = useAuth();
   const report = useMemo(() => getReportById(reportId), [reportId]);
-  const patientId = location.state?.patientId || report?.patientId;
-  const examinationId = location.state?.examinationId || report?.examinationId;
+  const { patientId, examinationId, isLus } = resolveReportTarget(location.state, getActiveWorkflowContext(), report);
+
+  if (!report || !isLus) {
+    return <ReportContent report={report} patientId={patientId} examinationId={examinationId} examination={null} />;
+  }
+
+  return (
+    <ExaminationGate patientId={patientId} examinationId={examinationId}>
+      {({ examination }) => (
+        <ReportContent
+          report={report}
+          patientId={patientId}
+          examinationId={examinationId}
+          examination={examination}
+        />
+      )}
+    </ExaminationGate>
+  );
+}
+
+function ReportContent({ report, patientId, examinationId, examination }) {
+  const { reportId } = useParams();
+  const location = useLocation();
+  const { token: user } = useAuth();
   const patient = useMemo(() => findPatientById(patientId), [patientId]);
-  const examination = useMemo(() => getExaminationByIds(patientId, examinationId), [examinationId, patientId]);
+  const scanDate = examination?.date || report?.reportDate;
   const [finalDiagnosis, setFinalDiagnosis] = useState("");
   const [treatmentRecommendation, setTreatmentRecommendation] = useState("");
   const [followUpRecommendation, setFollowUpRecommendation] = useState("");
@@ -278,14 +270,31 @@ export function ReportingPage() {
     ? regionReportRows.reduce((sum, row) => sum + (typeof row.regionScore === "number" ? row.regionScore : 0), 0)
     : 0;
   const overallSeverity = getOverallSeverity(totalScore);
-  const diagnosisProbabilities = getDiagnosisProbabilities(totalScore);
+  // Same calculation as the decision tree page, so both always name the same diagnosis
+  const analysis = useAnalysis(findAnalysisId({ patientId, examinationId }, getActiveWorkflowContext()));
+  const diagnosisProbabilities = useMemo(
+    () => (analysis.nodeProbabilities ? computeDiagnosisProbabilities(analysis.nodeProbabilities).rankedResults : []),
+    [analysis.nodeProbabilities]
+  );
+  const isAnalysisRunning = analysis.status === "running";
+  const analysisNote = {
+    none: "No AI result",
+    running: "AI analysis is running…",
+    completed: [
+      sourceLabel({ isSimulated: false, isMock: analysis.isMock }),
+      missingRegionsNote(analysis.analyzedRegions)
+    ]
+      .filter(Boolean)
+      .join(". "),
+    failed: "AI analysis failed"
+  }[analysis.status];
   const highlightedRegions = regionReportRows
     .filter((row) => row.regionScore >= 2 || row.bLineCount >= 3)
     .map((row) => row.region.toUpperCase());
   const signedBy = user?.fullName || report?.reviewedBy || "Dr. Elif Kaya";
   const patientFields = useMemo(
     () => [
-      { label: "Patient ID:", value: report?.patientId || "-" },
+      { label: "Patient ID:", value: patientId || "-" },
       { label: "Full Name:", value: patient?.name || "-" },
       { label: "Date of Birth:", value: report?.dateOfBirth || "-" },
       { label: "Gestational Age:", value: report?.gestationalAge || "-" },
@@ -293,10 +302,10 @@ export function ReportingPage() {
       { label: "Postnatal Age:", value: report?.postnatalAge || "-" },
       { label: "Clinic (NICU):", value: report?.clinic || "-" },
       { label: "Bed Number:", value: report?.bedNumber || "-" },
-      { label: "Scan Date / Time:", value: report?.reportDate || "-" },
+      { label: "Scan Date / Time:", value: scanDate || "-" },
       { label: "AI Software Version (NeoAI LUS Assistant):", value: report?.softwareVersion || "-" }
     ],
-    [patient?.name, report]
+    [patient?.name, patientId, report, scanDate]
   );
   const selectedIndicationLabels = clinicalIndicationOptions
     .map((option) => ({
@@ -314,9 +323,10 @@ export function ReportingPage() {
       },
       selectedModuleIds,
       regionRows: regionReportRows,
+      analysisNote,
       diagnosisProbabilities: diagnosisProbabilities.map((item) => ({
-        label: item.label,
-        probability: formatPercent(item.probability)
+        label: item.name,
+        probability: item.formattedPercent
       })),
       totalScore,
       overallSeverityLabel: overallSeverity.label,
@@ -327,6 +337,7 @@ export function ReportingPage() {
       signedBy
     }),
     [
+      analysisNote,
       diagnosisProbabilities,
       finalDiagnosis,
       followUpRecommendation,
@@ -409,7 +420,7 @@ export function ReportingPage() {
               <div className="report-field-list">
                 <div className="report-field-row">
                   <span className="report-field-label">Patient ID:</span>
-                  <span className="report-field-value">{report.patientId}</span>
+                  <span className="report-field-value">{patientId}</span>
                 </div>
                 <div className="report-field-row">
                   <span className="report-field-label">Full Name:</span>
@@ -441,7 +452,7 @@ export function ReportingPage() {
                 </div>
                 <div className="report-field-row">
                   <span className="report-field-label">Scan Date / Time:</span>
-                  <span className="report-field-value">{report.reportDate}</span>
+                  <span className="report-field-value">{scanDate}</span>
                 </div>
                 <div className="report-field-row">
                   <span className="report-field-label">AI Software Version (NeoAI LUS Assistant):</span>
@@ -547,6 +558,7 @@ export function ReportingPage() {
           <section className="report-table-card">
             <div className="report-card" style={{ background: "transparent", border: "none", paddingBottom: 0 }}>
               <h2 className="report-card-title">4. AI Disease Classification</h2>
+              <p className="report-section-copy" role="status">{analysisNote}</p>
             </div>
             <div className="report-table-wrap">
               <table className="report-table">
@@ -558,9 +570,9 @@ export function ReportingPage() {
                 </thead>
                 <tbody>
                   {diagnosisProbabilities.map((item) => (
-                    <tr key={item.label}>
-                      <td>{item.label}</td>
-                      <td>{formatPercent(item.probability)}</td>
+                    <tr key={item.id}>
+                      <td>{item.name}</td>
+                      <td>{item.formattedPercent}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -671,7 +683,7 @@ export function ReportingPage() {
               </select>
               <button
                 className="report-button primary"
-                disabled={isExportingPdf || exportFormat === "docx"}
+                disabled={isExportingPdf || isAnalysisRunning || exportFormat === "docx"}
                 type="button"
                 onClick={exportFormat === "pdf" ? handleExportPdf : undefined}
               >

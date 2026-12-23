@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import {
@@ -22,8 +22,9 @@ import {
   
   Collapse
 } from "@mui/material";
+import { ExaminationGate } from "../components/ExaminationGate";
+import { describeExaminationError, fetchExaminations } from "../services/examinationApi";
 import { findPatientById } from "../services/mockApi";
-import { notifyUserError } from "../services/errorToastBus";
 import { resetExaminationWorkflowSession } from "../utils/resetExaminationWorkflowSession";
 import { getActiveWorkflowContext, resetWorkflowAfterStep, setActiveWorkflowContext } from "../utils/workflowState";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
@@ -117,10 +118,25 @@ function getInitialPageState() {
   }
 }
 
+// Examinations come from PACS; names are still mock data, so unknown patients show their id
+async function loadPatient(patientId) {
+  const examinations = await fetchExaminations(patientId);
+
+  if (examinations.length === 0) {
+    return null;
+  }
+
+  const knownPatient = findPatientById(patientId);
+  return { id: knownPatient?.id || patientId, name: knownPatient?.name, examinations };
+}
+
 export function PatientQueryWorkflowPage() {
   const savedPageState = getInitialPageState();
   const [query, setQuery] = useState(savedPageState?.query || "PT-1001");
-  const [patient, setPatient] = useState(() => findPatientById(savedPageState?.query || "PT-1001"));
+  const [patient, setPatient] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const latestSearchRef = useRef(0);
   const [expandedExaminationId, setExpandedExaminationId] = useState(savedPageState?.expandedExaminationId || "");
   const [resultSize, setResultSize] = useState(savedPageState?.resultSize || 10);
   const [currentPage, setCurrentPage] = useState(savedPageState?.currentPage || 1);
@@ -144,8 +160,50 @@ export function PatientQueryWorkflowPage() {
     })
   );
 
-  function handleSubmit(event) {
+  // Resolves to true when the patient was found, or null when a newer search replaced this one
+  async function searchPatient(patientId) {
+    latestSearchRef.current += 1;
+    const searchId = latestSearchRef.current;
+    setIsLoading(true);
+    setLoadError("");
+
+    let found = null;
+    let errorMessage = "";
+    try {
+      found = await loadPatient(patientId);
+    } catch (error) {
+      errorMessage = describeExaminationError(error);
+    }
+
+    if (searchId !== latestSearchRef.current) {
+      return null;
+    }
+
+    setPatient(found);
+    setLoadError(errorMessage);
+    setIsLoading(false);
+    return Boolean(found);
+  }
+
+  useEffect(() => {
+    searchPatient(query.trim());
+    return () => {
+      latestSearchRef.current += 1;
+    };
+    // Runs once: shows the last searched patient when the page opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function handleSubmit(event) {
     event.preventDefault();
+    const patientId = query.trim();
+
+    if (!patientId) {
+      return;
+    }
+
+    setExpandedExaminationId("");
+    setCurrentPage(1);
     
     const actionLog = logSimpleAction(
       `Patient Query: ${query}`,
@@ -154,22 +212,13 @@ export function PatientQueryWorkflowPage() {
       { patientId: query }
     );
     
-    try {
-      const found = findPatientById(query);
-      setPatient(found);
-      if (!found) {
-        notifyUserError("No patient was found for this ID.");
-        completeAction(actionLog.id, "FAILED");
-      } else {
-        completeAction(actionLog.id, "SUCCEEDED");
-      }
-    } catch (error) {
+    const isFound = await searchPatient(patientId);
+
+    if (isFound === false) {
       completeAction(actionLog.id, "FAILED");
-      notifyUserError("Error during patient query");
+    } else {
+      completeAction(actionLog.id, "SUCCEEDED");
     }
-    
-    setExpandedExaminationId("");
-    setCurrentPage(1);
   }
 
   const filteredExaminations = useMemo(() => {
@@ -203,9 +252,10 @@ export function PatientQueryWorkflowPage() {
         if (sortConfig.key === "id") {
           comparison = left.id.localeCompare(right.id);
         } else if (sortConfig.key === "date") {
-          comparison = parseExamDate(left.date) - parseExamDate(right.date);
+          // Undated examinations count as the oldest
+          comparison = (parseExamDate(left.date).getTime() || 0) - (parseExamDate(right.date).getTime() || 0);
         } else if (sortConfig.key === "videos") {
-          comparison = left.videos.length - right.videos.length;
+          comparison = left.videoCount - right.videoCount;
         }
 
         return sortConfig.direction === "asc" ? comparison : -comparison;
@@ -316,7 +366,7 @@ export function PatientQueryWorkflowPage() {
         </Stack>
       </Paper>
 
-      {patient ? (
+      {patient && !isLoading ? (
         <Paper
           sx={{
             p: 3.5,
@@ -334,7 +384,7 @@ export function PatientQueryWorkflowPage() {
                 Patient data
               </Typography>
               <Typography variant="h4">
-                {patient.name} - {patient.id}
+                {patient.name ? `${patient.name} - ${patient.id}` : patient.id}
               </Typography>
             </Box>
 
@@ -487,7 +537,7 @@ export function PatientQueryWorkflowPage() {
                           </TableCell>
                           <TableCell>{examination.id}</TableCell>
                           <TableCell>{formatExamDate(examination.date)}</TableCell>
-                          <TableCell>{examination.videos.length}
+                          <TableCell>{examination.videoCount}
                           </TableCell>
                         </TableRow>
                         <TableRow>
@@ -506,7 +556,9 @@ export function PatientQueryWorkflowPage() {
                                   </Button>
                                 </Box>
 
-                                   <TableContainer component={Box} sx={{ overflowX: "auto" }}>
+                                <ExaminationGate patientId={patient.id} examinationId={examination.id} alwaysFresh>
+                                  {({ examination: opened }) => (
+                                <TableContainer component={Box} sx={{ overflowX: "auto" }}>
                                   <Table size="small">
                                     <TableHead>
                                       <TableRow>
@@ -518,8 +570,8 @@ export function PatientQueryWorkflowPage() {
                                       </TableRow>
                                     </TableHead>
                                     <TableBody>
-                                      {examination.videos.map((video) => (
-                                        <TableRow key={video.id}>
+                                      {opened.videos.map((video) => (
+                                        <TableRow key={video.name}>
                                           <TableCell>
                                             <Box
                                               component="img"
@@ -540,9 +592,20 @@ export function PatientQueryWorkflowPage() {
                                           <TableCell>{video.comment}</TableCell>
                                         </TableRow>
                                       ))}
+                                      {opened.unsupportedRegions.map((region) => (
+                                        <TableRow key={region}>
+                                          <TableCell />
+                                          <TableCell>Unsupported format</TableCell>
+                                          <TableCell>{region.toUpperCase()}</TableCell>
+                                          <TableCell>-</TableCell>
+                                          <TableCell>-</TableCell>
+                                        </TableRow>
+                                      ))}
                                     </TableBody>
                                   </Table>
                                 </TableContainer>
+                                  )}
+                                </ExaminationGate>
                               </Box>
                             </Collapse>
                           </TableCell>
@@ -590,10 +653,27 @@ export function PatientQueryWorkflowPage() {
             boxShadow: "0 24px 60px rgba(0, 0, 0, 0.2)"
           }}
         >
-          <Typography variant="h4" gutterBottom>
-            No patient found
-          </Typography>
-          <Typography color="text.secondary">Use the sample ids `PT-1001` or `PT-1002` to explore the workflow.</Typography>
+          {isLoading ? (
+            <Typography role="status">Loading examinations from PACS…</Typography>
+          ) : loadError ? (
+            <Box role="alert">
+              <Typography variant="h4" gutterBottom>
+                {loadError}
+              </Typography>
+              <Button variant="outlined" onClick={() => searchPatient(query.trim())}>
+                Try again
+              </Button>
+            </Box>
+          ) : (
+            <Box role="alert">
+              <Typography variant="h4" gutterBottom>
+                No patient was found for this ID.
+              </Typography>
+              <Typography color="text.secondary">
+                Use the sample ids `PT-1001` or `PT-1002` to explore the workflow.
+              </Typography>
+            </Box>
+          )}
         </Paper>
       )}
     </Stack>

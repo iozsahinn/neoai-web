@@ -9,7 +9,6 @@ import { useViewerHold } from "../hooks/useViewerHold";
 import { useVideoFrameExtraction } from "../hooks/useVideoFrameExtraction";
 import { useViewerZoom } from "../hooks/useViewerZoom";
 import { createDefaultPreprocessingOperations, hydratePreprocessingOperations } from "../config/preprocessingOperations";
-import { getExaminationByIds } from "../services/mockApi";
 import { notifyUserError } from "../services/errorToastBus";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
 import { applyOperationsToFrame } from "../utils/imageProcessing";
@@ -57,11 +56,10 @@ function getMagnifierState(stageRect, imageRect, clientX, clientY, magnifierConf
   };
 }
 
-export function DataPreprocessingPage() {
+export function DataPreprocessingPage({ examination, refreshExamination }) {
   const { patientId, examinationId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const examination = useMemo(() => getExaminationByIds(patientId, examinationId), [patientId, examinationId]);
   const initialRegion = examination?.videos[0]?.region || "r1";
   const examinationCacheKey = getExaminationCacheKey(patientId, examinationId);
   const preprocessingStateCacheKey = getPreprocessingStateCacheKey(patientId, examinationId);
@@ -249,7 +247,8 @@ export function DataPreprocessingPage() {
   const { videoFramesByName } = useVideoFrameExtraction({
     examination,
     activeRegion,
-    examinationCacheKey
+    examinationCacheKey,
+    onLinkError: refreshExamination
   });
 
   function getSelectedFrameSource(frame) {
@@ -396,19 +395,6 @@ export function DataPreprocessingPage() {
       ignore = true;
     };
   }, [activeRegion, activeSelectedFrame, isOpenCvReady, previewOperations, previewSource]);
-
-  if (!examination) {
-    return (
-      <div className="page-stack">
-        <section className="panel">
-          <h2>Examination not found</h2>
-          <Link className="secondary-button" to="/query">
-            Back to query
-          </Link>
-        </section>
-      </div>
-    );
-  }
 
   if (selectedRegions.length === 0) {
     return (

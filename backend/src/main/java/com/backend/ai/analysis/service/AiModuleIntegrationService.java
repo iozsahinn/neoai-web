@@ -1,11 +1,12 @@
 package com.backend.ai.analysis.service;
 
-import com.backend.ai.analysis.model.dto.AiAnalysisDTO;
 import com.backend.ai.analysis.model.dto.AiAnalysisResultDTO;
 
 import java.util.UUID;
 
 public interface AiModuleIntegrationService {
-    AiAnalysisDTO analyze(UUID analysisUuid);
+    /** Analizi sonuna kadar yürütür; hata olursa kaydı FAILED yapar. */
+    void run(UUID analysisUuid, String patientId, String examinationId);
+
     AiAnalysisResultDTO getAnalysis(UUID analysisUuid);
 }

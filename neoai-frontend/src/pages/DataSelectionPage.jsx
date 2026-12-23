@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RegionVideosSidebar } from "../components/RegionVideosSidebar";
 import { SelectedFramesSidebar } from "../components/SelectedFramesSidebar";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ViewerHeader } from "../components/ViewerHeader";
 import { ViewerStage } from "../components/ViewerStage";
 import { useFramePlayback } from "../hooks/useFramePlayback";
@@ -10,7 +10,6 @@ import { useSelectionSession } from "../hooks/useSelectionSession";
 import { useViewerHold } from "../hooks/useViewerHold";
 import { useVideoFrameExtraction } from "../hooks/useVideoFrameExtraction";
 import { useViewerZoom } from "../hooks/useViewerZoom";
-import { getExaminationByIds } from "../services/mockApi";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
 import { resetWorkflowAfterStep, setActiveWorkflowContext, getActiveWorkflowContext } from "../utils/workflowState";
 import { parseAiBboxLines } from "../utils/imageOverlayUtils";
@@ -70,11 +69,10 @@ function getMagnifierState(stageRect, imageRect, clientX, clientY, magnifierConf
   };
 }
 
-export function DataSelectionPage() {
+export function DataSelectionPage({ examination, refreshExamination }) {
   const { patientId, examinationId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const examination = useMemo(() => getExaminationByIds(patientId, examinationId), [patientId, examinationId]);
   const initialRegion = examination?.videos[0]?.region || "r1";
   const examinationCacheKey = getExaminationCacheKey(patientId, examinationId);
   const committedSelectionStateCacheKey = getCommittedSelectionStateCacheKey(patientId, examinationId);
@@ -153,7 +151,8 @@ export function DataSelectionPage() {
   const { videoFramesByName, videoInfoByName, extractionStateByName } = useVideoFrameExtraction({
     examination,
     activeRegion,
-    examinationCacheKey
+    examinationCacheKey,
+    onLinkError: refreshExamination
   });
 
   const activeVideo = useMemo(() => {
@@ -280,21 +279,6 @@ export function DataSelectionPage() {
       window.removeEventListener("mousedown", handlePointerDown);
     };
   }, []);
-
-
-  if (!examination) {
-    return (
-      <div className="page-stack">
-        <WorkflowSteps currentStep="selection" context={{ patientId, examinationId }} />
-        <section className="panel">
-          <h2>Examination not found</h2>
-          <Link className="secondary-button" to="/query">
-            Back to query
-          </Link>
-        </section>
-      </div>
-    );
-  }
 
   function handleSelectRegion(region) {
     const nextFrame = lastViewedFrames[region] || 0;
@@ -625,6 +609,7 @@ export function DataSelectionPage() {
           activeRegion={activeRegion}
           examinationId={examination.id}
           examinationVideos={examination.videos}
+          unsupportedRegions={examination.unsupportedRegions}
           onClose={() => setShowVideoMenu(false)}
           onOpen={() => setShowVideoMenu(true)}
           onSelectRegion={handleSelectRegion}

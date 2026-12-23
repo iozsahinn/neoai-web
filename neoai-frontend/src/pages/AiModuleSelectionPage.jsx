@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { AiModuleOptionsSidebar } from "../components/AiModuleOptionsSidebar";
 import { AiViewerToolbar } from "../components/AiViewerToolbar";
 import { SelectedFramesSidebar } from "../components/SelectedFramesSidebar";
 import { ViewerStage } from "../components/ViewerStage";
 import { useViewerHold } from "../hooks/useViewerHold";
 import { useViewerZoom } from "../hooks/useViewerZoom";
-import { getExaminationByIds } from "../services/mockApi";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
+import { startAnalysis } from "../services/analysisApi";
+import { notifyUserError } from "../services/errorToastBus";
 import { resetWorkflowAfterStep, setActiveWorkflowContext } from "../utils/workflowState";
 
 const regions = ["r1", "r2", "r3", "r4", "r5", "r6"];
@@ -43,14 +44,14 @@ function getMagnifierState(stageRect, imageRect, clientX, clientY, magnifierConf
   };
 }
 
-export function AiModuleSelectionPage() {
+export function AiModuleSelectionPage({ examination, refreshExamination }) {
   const { patientId, examinationId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const magnifierPopoverRef = useRef(null);
   const viewerStageRef = useRef(null);
   const previewImageRef = useRef(null);
-  const examination = useMemo(() => getExaminationByIds(patientId, examinationId), [patientId, examinationId]);
+  const isOpenRef = useRef(true);
   const committedAiModuleStateCacheKey = getCommittedAiModuleStateCacheKey(patientId, examinationId);
   const selectedFrameMap = location.state?.selectedFrames || location.state?.processedFrames || {};
 
@@ -90,6 +91,7 @@ export function AiModuleSelectionPage() {
   });
   const [isMagnifierActive, setIsMagnifierActive] = useState(false);
   const [viewRotation, setViewRotation] = useState(0);
+  const [isStartingAnalysis, setIsStartingAnalysis] = useState(false);
 
   const [selectedModuleIds, setSelectedModuleIds] = useState(() => {
     if (Array.isArray(location.state?.selectedModuleIds) && location.state.selectedModuleIds.length > 0) {
@@ -187,19 +189,6 @@ export function AiModuleSelectionPage() {
     };
   }, []);
 
-  if (!examination) {
-    return (
-      <div className="page-stack">
-        <section className="panel">
-          <h2>Examination not found</h2>
-          <Link className="secondary-button" to="/query">
-            Back to query
-          </Link>
-        </section>
-      </div>
-    );
-  }
-
   const activeSelectedFrame = activeRegion ? effectiveFrameMap[activeRegion] || null : null;
   const selectedModuleLabel =
     selectedModuleIds.length > 0
@@ -287,7 +276,14 @@ export function AiModuleSelectionPage() {
     setViewRotation(0);
   }
 
-  function handleContinue() {
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
+
+  async function handleContinue() {
     const actionLog = logSimpleAction(
       `AI Module Selected: ${selectedModuleIds.join(", ")}`,
       ActionTypes.AI_ANALYSIS,
@@ -298,7 +294,27 @@ export function AiModuleSelectionPage() {
     try {
       const nextModuleSignature = JSON.stringify(selectedModuleIds);
 
-      setActiveWorkflowContext({ patientId, examinationId, selectedModuleIds });
+      // On failure the page stays open and httpClient shows the reason
+      setIsStartingAnalysis(true);
+
+      // The AI reads the clips that are in PACS now; they must be the ones the doctor has seen
+      const latest = await refreshExamination();
+      if (!latest) {
+        notifyUserError("Could not check the examination in PACS. Try again.");
+        throw new Error("Examination check failed");
+      }
+      if (latest.clipsChanged || !isOpenRef.current) {
+        completeAction(actionLog.id, "FAILED");
+        return;
+      }
+
+      const analysisId = await startAnalysis(patientId, examinationId);
+      if (!isOpenRef.current) {
+        // The doctor moved on, maybe to another examination: do not pull them back
+        completeAction(actionLog.id, "SUCCEEDED");
+        return;
+      }
+      setActiveWorkflowContext({ patientId, examinationId, selectedModuleIds, analysisId });
 
       try {
         window.sessionStorage.setItem(
@@ -328,6 +344,7 @@ export function AiModuleSelectionPage() {
         }
       });
     } catch (error) {
+      setIsStartingAnalysis(false);
       completeAction(actionLog.id, "FAILED");
     }
   }
@@ -445,8 +462,8 @@ export function AiModuleSelectionPage() {
                 }}
                 onMouseLeave={clearDisabledActionMessage}
               >
-                <button className="primary-button" type="button" onClick={handleContinue} disabled={selectedModuleIds.length === 0}>
-                  Continue
+                <button className="primary-button" type="button" onClick={handleContinue} disabled={selectedModuleIds.length === 0 || isStartingAnalysis}>
+                  {isStartingAnalysis ? "Starting…" : "Continue"}
                 </button>
               </span>
             }

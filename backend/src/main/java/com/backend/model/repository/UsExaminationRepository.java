@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface UsExaminationRepository extends JpaRepository<UsExamination, Long> {
-    Optional<UsExamination> findByExternalExaminationId(String externalExaminationId);
+    Optional<UsExamination> findByStudyInstanceUid(String studyInstanceUid);
 
     List<UsExamination> findByExternalPatientIdOrderByExaminationDateDesc(String externalPatientId);
 }

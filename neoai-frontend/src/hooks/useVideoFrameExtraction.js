@@ -11,9 +11,12 @@ export function clearExaminationFrameExtractionCache(examinationCacheKey) {
   examinationCacheStore.delete(examinationCacheKey);
 }
 
-export function useVideoFrameExtraction({ examination, activeRegion, examinationCacheKey }) {
+export function useVideoFrameExtraction({ examination, activeRegion, examinationCacheKey, onLinkError }) {
   const initialCache = examinationCacheStore.get(examinationCacheKey);
   const extractionRunRef = useRef(0);
+  const onLinkErrorRef = useRef(onLinkError);
+  onLinkErrorRef.current = onLinkError;
+  const refreshedExaminationRef = useRef("");
   const activeExtractionNameRef = useRef("");
   const videoFramesByNameRef = useRef(initialCache?.videoFramesByName || {});
   const videoInfoByNameRef = useRef(initialCache?.videoInfoByName || {});
@@ -82,6 +85,8 @@ export function useVideoFrameExtraction({ examination, activeRegion, examination
 
         videoElement.addEventListener("loadedmetadata", handleLoadedMetadata);
         videoElement.addEventListener("error", handleError);
+        // Videos come from the PACS gateway; without CORS the canvas refuses to export frames
+        videoElement.crossOrigin = "anonymous";
         videoElement.src = video.videoUrl;
         videoElement.load();
       });
@@ -194,6 +199,11 @@ export function useVideoFrameExtraction({ examination, activeRegion, examination
         try {
           await extractVideo(video);
         } catch {
+          // The link may have expired: ask for new ones, but only once so a broken video cannot loop
+          if (!cancelled && refreshedExaminationRef.current !== examinationCacheKey) {
+            refreshedExaminationRef.current = examinationCacheKey;
+            onLinkErrorRef.current?.();
+          }
           setExtractionStateByName((current) => ({
             ...current,
             [video.name]: {

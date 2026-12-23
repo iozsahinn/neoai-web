@@ -27,15 +27,26 @@ export function setActiveWorkflowContext(context) {
   }
 
   const existing = getActiveWorkflowContext();
+  const isSameExamination =
+    existing?.patientId === context.patientId && existing?.examinationId === context.examinationId;
 
   const nextContext = {
     patientId: context.patientId,
     examinationId: context.examinationId,
     reportId: context.reportId || existing?.reportId || "REP-2001",
-    selectedModuleIds: context.selectedModuleIds || existing?.selectedModuleIds || ["rds-score"]
+    selectedModuleIds: context.selectedModuleIds || existing?.selectedModuleIds || ["rds-score"],
+    // An AI result belongs to one examination and must not follow the doctor to the next one
+    analysisId: context.analysisId || (isSameExamination && existing.analysisId) || null
   };
 
   window.sessionStorage.setItem(ACTIVE_WORKFLOW_KEY, JSON.stringify(nextContext));
+}
+
+export function clearActiveAnalysis(patientId, examinationId) {
+  const existing = getActiveWorkflowContext();
+  if (existing?.patientId === patientId && existing?.examinationId === examinationId) {
+    window.sessionStorage.setItem(ACTIVE_WORKFLOW_KEY, JSON.stringify({ ...existing, analysisId: null }));
+  }
 }
 
 export function getMaxVisitedStep(patientId, examinationId) {

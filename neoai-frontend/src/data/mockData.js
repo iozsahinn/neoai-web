@@ -1,11 +1,3 @@
-import sampleThumbnail from "./lus_sample_thumbnail.jpg";
-import r1 from "./r1.mp4";
-import r2 from "./r2.mp4";
-import r3 from "./r3.mp4";
-import r4 from "./r4.mp4";
-import r5 from "./r5.mp4";
-import r6 from "./r6.mp4";
-
 export const demoUsers = [
   {
     id: "doctor-elif",
@@ -42,73 +34,15 @@ function buildDateString(index) {
   return `2026-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")} ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
-function createVideoSet(seed) {
-  return [
-    {
-      name: `VID-${seed}01`,
-      region: "r1",
-      duration: "00:18",
-      thumbnail: sampleThumbnail,
-      videoUrl: r1,
-      comment: "Left lobe sweep",
-      rdsScore: 3
-    },
-    {
-      name: `VID-${seed}02`,
-      region: "r2",
-      duration: "00:22",
-      thumbnail: sampleThumbnail,
-      videoUrl: r2,
-      comment: "Upper pole focus",
-      rdsScore: 2
-    },
-    {
-      name: `VID-${seed}03`,
-      region: "r3",
-      duration: "00:20",
-      thumbnail: sampleThumbnail,
-      videoUrl: r3,
-      comment: "Suspicious nodule view",
-      rdsScore: 3
-    },
-    {
-      name: `VID-${seed}04`,
-      region: "r4",
-      duration: "00:25",
-      thumbnail: sampleThumbnail,
-      videoUrl: r4,
-      comment: "Transverse section",
-      rdsScore: 2
-    },
-    {
-      name: `VID-${seed}05`,
-      region: "r5",
-      duration: "00:17",
-      thumbnail: sampleThumbnail,
-      videoUrl: r5,
-      comment: "Lower margin pass",
-      rdsScore: 2
-    },
-    {
-      name: `VID-${seed}06`,
-      region: "r6",
-      duration: "00:21",
-      thumbnail: sampleThumbnail,
-      videoUrl: r6,
-      comment: "Right lobe close-up",
-      rdsScore: 1
-    }
-  ];
-}
-
-function createExamination(index) {
-  return {
-    id: `Exam_${padNumber(1000 + index)}`,
-    date: buildDateString(index),
-    status: index % 5 === 0 ? "Archived" : "Ready for review",
-    videos: createVideoSet(padNumber(index))
-  };
-}
+// Shown next to the PACS videos: PACS has no comment or per-region score for them yet
+export const mockRegionDetails = {
+  r1: { comment: "Left lobe sweep", rdsScore: 3 },
+  r2: { comment: "Upper pole focus", rdsScore: 2 },
+  r3: { comment: "Suspicious nodule view", rdsScore: 3 },
+  r4: { comment: "Transverse section", rdsScore: 2 },
+  r5: { comment: "Lower margin pass", rdsScore: 2 },
+  r6: { comment: "Right lobe close-up", rdsScore: 1 }
+};
 
 function generateSignalData(length = 200) {
   const data = [];
@@ -184,7 +118,6 @@ export const patients = [
     id: "PT-1001",
     name: "Aylin Yilmaz",
     age: 47,
-    examinations: Array.from({ length: 55 }, (_, index) => createExamination(index + 1)),
     pulseOximeterExaminations: Array.from({ length: 10 }, (_, index) => createPulseOximeterExamination(index + 1)),
     ecgPulseOximeterExaminations: Array.from({ length: 10 }, (_, index) => createEcgPulseOximeterExamination(index + 1))
   },
@@ -192,7 +125,6 @@ export const patients = [
     id: "PT-1002",
     name: "Kerem Demir",
     age: 55,
-    examinations: Array.from({ length: 8 }, (_, index) => createExamination(index + 101)),
     pulseOximeterExaminations: Array.from({ length: 5 }, (_, index) => createPulseOximeterExamination(index + 201)),
     ecgPulseOximeterExaminations: Array.from({ length: 5 }, (_, index) => createEcgPulseOximeterExamination(index + 201))
   }

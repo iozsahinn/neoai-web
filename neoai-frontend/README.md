@@ -59,14 +59,16 @@ npm.cmd run build
 - `src/pages/PatientQueryWorkflowPage.jsx`: patient query and examination selection
 - `src/pages/DataSelectionPage.jsx`: ultrasound frame selection workspace
 - `src/pages/AdminPanelPage.jsx`: admin actions
-- `src/services/mockApi.js`: mock backend service layer
-- `src/data/mockData.js`: sample patient, examination, video, thumbnail, and video asset data
+- `src/services/mockApi.js`: mock patients and reports (pulse oximeter, ECG, demographics)
+- `src/services/examinationApi.js`: ultrasound examinations and video links from PACS
+- `src/services/analysisApi.js`: AI analysis for the decision tree
+- `src/data/mockData.js`: sample patient, signal and per-region data
 - `src/utils/workflowState.js`: workflow context and visited-step persistence
 - `src/styles/`: active stylesheet directory
 - `src/theme.js`: MUI theme
 
 ## Notes
 
-- The frontend currently uses mock data and sample media for development.
+- Ultrasound videos come from PACS, so the backend services must be running. Other assistants use mock data.
 - The selection page is custom UI  full yet.
 - Styling now comes from the files in `src/styles/`. The old root `src/styles.css` has been removed.

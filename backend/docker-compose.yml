@@ -10,8 +10,13 @@ services:
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=12345
       - SPRING_JPA_HIBERNATE_DDL_AUTO=validate
+      - PACS_GATEWAY_URL=http://pacs-gateway:8000
+      - AI_MODULE_URL=http://ai-module:8000
+      - PACS_SERVICE_KEY=${PACS_SERVICE_KEY:?backend/.env eksik}
     depends_on:
       - postgres
+      - pacs-gateway
+      - ai-module
 
   postgres:
     image: postgres:16
@@ -27,5 +32,62 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
 
+  # PACS: ultrason videolarının asıl kaydı (DICOM)
+  orthanc:
+    image: orthancteam/orthanc@sha256:d2705f2c56547e55ce9bc2250fd22d05d326493b3f3d9fa191ecb7db8ca6b5a2
+    container_name: neoai-orthanc
+    restart: unless-stopped
+    environment:
+      ORTHANC__AUTHENTICATION_ENABLED: "true"
+      ORTHANC__REGISTERED_USERS: '{"gateway":"${ORTHANC_PASSWORD:?backend/.env eksik}"}'
+      ORTHANC__DICOM_AET: "NEOAI"
+    ports:
+      - "127.0.0.1:8043:8042"
+      - "127.0.0.1:4243:4242"
+    volumes:
+      - orthanc_data:/var/lib/orthanc/db
+
+  # Aracı modül: videoları PACS'tan SSD'ye (pacs_cache) alır, süreli linkle sunar
+  pacs-gateway:
+    build: ../pacs_gateway
+    image: neoai-pacs-gateway
+    container_name: neoai-pacs-gateway
+    restart: unless-stopped
+    environment:
+      ORTHANC_URL: http://orthanc:8042
+      ORTHANC_PASSWORD: ${ORTHANC_PASSWORD:?backend/.env eksik}
+      PACS_SERVICE_KEY: ${PACS_SERVICE_KEY:?backend/.env eksik}
+      PACS_LINK_SECRET: ${PACS_LINK_SECRET:?backend/.env eksik}
+      ALLOWED_ORIGINS: http://localhost:5173,http://localhost:3000
+    ports:
+      - "127.0.0.1:8090:8000"
+    volumes:
+      - pacs_cache:/data
+    depends_on:
+      - orthanc
+
+  # Mock AI modülü. Gerçek modül aynı istek ve yanıt biçimiyle bunun yerini alacak.
+  ai-module:
+    build: ../ai_module
+    image: neoai-ai-module
+    container_name: neoai-ai-module
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8000"
+
+  # Örnek videoları PACS'a yükler: docker compose --profile seed run --rm pacs-seed
+  pacs-seed:
+    build: ../pacs_gateway
+    image: neoai-pacs-gateway
+    profiles: ["seed"]
+    command: ["python", "seed/load_samples.py"]
+    environment:
+      ORTHANC_URL: http://orthanc:8042
+      ORTHANC_PASSWORD: ${ORTHANC_PASSWORD:?backend/.env eksik}
+    depends_on:
+      - orthanc
+
 volumes:
   postgres_data:
+  orthanc_data:
+  pacs_cache:
