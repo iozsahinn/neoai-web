@@ -69,7 +69,7 @@ public class User implements UserDetails {
     public Collection<? extends GrantedAuthority> getAuthorities() {
         List<SimpleGrantedAuthority> authorities = new ArrayList<>();
         authorities.add(new SimpleGrantedAuthority("ROLE_" + role.name()));
-        allowedDataTypes.forEach(dataType -> authorities.add(new SimpleGrantedAuthority("DATA_TYPE_" + dataType.name())));
+        allowedDataTypes.forEach(dataType -> authorities.add(new SimpleGrantedAuthority(dataType.authority())));
         return authorities;
     }
 
