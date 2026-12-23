@@ -52,7 +52,7 @@ export const LUS_DIAGNOSES = [
     id: "normal",
     name: "Normal lung",
     badge: "Normal",
-    color: "#10b981", // Emerald
+    color: "#34d399", // Emerald
     pathDescription: "Lung sliding (+) → A lines (+)",
     severityNote: "Normal aeration pattern with preserved lung sliding and regular horizontal A-lines. No consolidations or interstitial edema.",
     isPathology: false
@@ -61,25 +61,31 @@ export const LUS_DIAGNOSES = [
     id: "ttn",
     name: "TTN (Transient Tachypnea)",
     badge: "TTN",
-    color: "#8b5cf6", // Purple
+    color: "#a78bfa", // Purple
     pathDescription: "Lung sliding (+) → A lines (-) → B profile (+) → Double lung point (+)",
     severityNote: "Severity ranges from mild B-profile with 'double lung point' to 'white lung'. Typical of delayed fetal lung liquid clearance.",
+    chartNotes: [
+      "Severity ranges from the mild B-profile +/- 'double lung point' to the 'white lung'."
+    ],
     isPathology: true
   },
   {
     id: "mas",
     name: "MAS (Meconium Aspiration)",
     badge: "MAS",
-    color: "#f59e0b", // Amber
+    color: "#fbbf24", // Amber
     pathDescription: "Lung sliding (+) → A lines (-) → B profile (-)",
     severityNote: "Severity ranges from nonspecific non-B pattern to patchy, irregular subpleural consolidations with air bronchograms.",
+    chartNotes: [
+      "Severity ranges from nonspecific B-profile to irregular subpleural consolidations with air bronchograms."
+    ],
     isPathology: true
   },
   {
     id: "confirmed_ptx",
     name: "Confirmed Pneumothorax",
     badge: "Confirmed PTX",
-    color: "#ef4444", // Red
+    color: "#f87171", // Red
     pathDescription: "Lung sliding (-) → A lines (+) → Lung point (+)",
     severityNote: "Pathognomonic finding: Pathological absence of sliding with definitive lung point identifying pneumothorax boundary.",
     isPathology: true
@@ -88,7 +94,7 @@ export const LUS_DIAGNOSES = [
     id: "possible_ptx",
     name: "Possible Pneumothorax (+ Stratosphere sign)",
     badge: "Possible PTX",
-    color: "#ec4899", // Pink
+    color: "#f472b6", // Pink
     pathDescription: "Lung sliding (-) → A lines (+) → Lung point (-)",
     severityNote: "High suspicion: Lung sliding absent with Stratosphere/Barcode sign on M-mode, but lung point not captured in scanned zones.",
     isPathology: true
@@ -97,7 +103,7 @@ export const LUS_DIAGNOSES = [
     id: "rds",
     name: "RDS (Respiratory Distress Syndrome)",
     badge: "RDS",
-    color: "#6366f1", // Indigo
+    color: "#60a5fa", // Blue
     pathDescription: "Lung sliding (-) → A lines (-) → Bilateral consolidation (+)",
     severityNote: "Severity ranges from B-profile to 'white lung' with static air bronchograms and lung pulse sign.",
     isPathology: true
@@ -106,16 +112,20 @@ export const LUS_DIAGNOSES = [
     id: "pneumonia",
     name: "Pneumonia",
     badge: "Pneumonia",
-    color: "#f97316", // Orange
+    color: "#fb923c", // Orange
     pathDescription: "B profile (+) & Double lung point (-) OR Lung sliding (-) & Shred sign (+)",
     severityNote: "Irregular pleura and consolidations with dynamic air bronchograms. In neonates with preserved lung sliding (~25%), presents as B-profile without double lung point.",
+    chartNotes: [
+      "With lung sliding: B-profile without double lung point, subpleural consolidation or dynamic air bronchograms.",
+      "Without lung sliding: irregular pleura present, B-profile present if reactive edema."
+    ],
     isPathology: true
   },
   {
     id: "atelectasis",
     name: "Atelectasis",
     badge: "Atelectasis",
-    color: "#64748b", // Slate
+    color: "#a8b8cc", // Slate
     pathDescription: "Lung sliding (-) → A lines (-) → Bilateral (-) → Shred sign (-)",
     severityNote: "Severity ranges from consolidation with static air bronchograms to 'white lung' with lung pulse sign in complete atelectasis.",
     isPathology: true
