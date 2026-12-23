@@ -7,7 +7,9 @@ export function LusSimulatorControls({
   onToggle,
   onChangeNodeProb,
   onApplyScenario,
-  onReset
+  onReset,
+  resetLabel = "Reset to defaults",
+  isResetDisabled = false
 }) {
   return (
     <div className="lus-simulator">
@@ -20,8 +22,8 @@ export function LusSimulatorControls({
         </div>
         <div className="lus-sim-actions">
           {isOpen && (
-            <button type="button" className="lus-button" onClick={onReset}>
-              Reset to defaults
+            <button type="button" className="lus-button" onClick={onReset} disabled={isResetDisabled}>
+              {resetLabel}
             </button>
           )}
           <button type="button" className="lus-button" aria-expanded={isOpen} onClick={onToggle}>
