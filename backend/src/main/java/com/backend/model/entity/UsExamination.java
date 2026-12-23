@@ -30,6 +30,10 @@ public class UsExamination implements Examination {
     @Column(nullable = false)
     private LocalDateTime examinationDate;
 
+    // PACS'taki kaydın değişmez kimliği. Video linki saklanmaz, çünkü süresi dolar.
+    @Column(unique = true, length = 64)
+    private String studyInstanceUid;
+
     @OneToMany(mappedBy = "examination", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<UsExaminationVideo> videos = new ArrayList<>();
 

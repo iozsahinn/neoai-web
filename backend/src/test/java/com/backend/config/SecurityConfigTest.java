@@ -10,12 +10,12 @@ import com.backend.auth.JwtService;
 import com.backend.auth.SecurityService;
 import com.backend.cloud.controller.GCSStorageController;
 import com.backend.cloud.service.GCSStorageService;
-import com.backend.datamanagment.controller.ExaminationVideoListingController;
-import com.backend.datamanagment.service.ExaminationVideoListingService;
 import com.backend.model.entity.HealthDataType;
 import com.backend.model.entity.Role;
 import com.backend.model.entity.User;
 import com.backend.model.repository.UserRepository;
+import com.backend.pacs.ExaminationController;
+import com.backend.pacs.ExaminationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -49,7 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(controllers = {
         AuthController.class,
-        ExaminationVideoListingController.class,
+        ExaminationController.class,
         GCSStorageController.class,
         AiAnalysisController.class
 })
@@ -69,7 +69,7 @@ class SecurityConfigTest {
     @MockitoBean(name = "GCSStorageService")
     private GCSStorageService storageService;
     @MockitoBean
-    private ExaminationVideoListingService videoListingService;
+    private ExaminationService examinationService;
     @MockitoBean
     private AiAnalysisService aiAnalysisService;
     @MockitoBean
@@ -78,10 +78,8 @@ class SecurityConfigTest {
     /** Hasta verisi döndüren veya yazan bütün uçlar. */
     static Stream<Endpoint> patientDataEndpoints() {
         return Stream.of(
-                new Endpoint(HttpMethod.GET, "/api/v1/examinations?patientId=1001", ""),
-                new Endpoint(HttpMethod.GET, "/api/v1/examinations/1001", ""),
-                new Endpoint(HttpMethod.GET, "/api/v1/examinations/1001/1713264463_EX_133", ""),
-                new Endpoint(HttpMethod.POST, "/api/v1/examinations/1001/EX_133/upload-urls", "[\"R1\"]"),
+                new Endpoint(HttpMethod.GET, "/api/v1/examinations/PT-1001", ""),
+                new Endpoint(HttpMethod.GET, "/api/v1/examinations/PT-1001/Exam_1001", ""),
                 new Endpoint(HttpMethod.GET, "/api/v1/assets/list?folder=PT_1001", ""),
                 new Endpoint(HttpMethod.POST, "/api/v1/ai-analysis",
                         "{\"examinationId\": \"EX_133\", \"patientId\": 1001}"),
@@ -96,7 +94,7 @@ class SecurityConfigTest {
 
         mockMvc.perform(endpoint.asUser(tokenOf(user))).andExpect(status().isForbidden());
 
-        verifyNoInteractions(storageService, videoListingService, aiAnalysisService, aiModuleIntegrationService);
+        verifyNoInteractions(storageService, examinationService, aiAnalysisService, aiModuleIntegrationService);
     }
 
     @ParameterizedTest
@@ -117,7 +115,7 @@ class SecurityConfigTest {
     void adminRoleDoesNotBypassDataTypeCheck() throws Exception {
         User admin = existingUser(Role.ADMIN, EnumSet.of(HealthDataType.CT));
 
-        mockMvc.perform(get("/api/v1/examinations/1001").header("Authorization", "Bearer " + tokenOf(admin)))
+        mockMvc.perform(get("/api/v1/examinations/PT-1001").header("Authorization", "Bearer " + tokenOf(admin)))
                 .andExpect(status().isForbidden());
     }
 
@@ -127,7 +125,7 @@ class SecurityConfigTest {
         String token = tokenOf(user);
         user.setEnabled(false);
 
-        mockMvc.perform(get("/api/v1/examinations/1001").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/v1/examinations/PT-1001").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
     }
 

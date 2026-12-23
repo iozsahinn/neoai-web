@@ -9,7 +9,7 @@ COPY pom.xml .
 COPY src ./src
 
 # Build the application, skipping tests to speed up the build process
-RUN mvn clean package -DskipTests
+RUN --mount=type=cache,target=/root/.m2 mvn clean package -DskipTests
 
 # Runtime stage
 FROM eclipse-temurin:21-jre-jammy

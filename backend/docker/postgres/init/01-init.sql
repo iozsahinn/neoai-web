@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS us_examinations (
     external_examination_id VARCHAR(128) NOT NULL UNIQUE,
     external_patient_id VARCHAR(64) NOT NULL,
     examination_date TIMESTAMP NOT NULL,
+    study_instance_uid VARCHAR(64) UNIQUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP
 );
