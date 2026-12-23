@@ -14,6 +14,7 @@ import {
   missingRegionsNote,
   sourceLabel
 } from "../utils/analysisResult";
+import { resolveShownValues } from "../utils/currentResult";
 import {
   DEFAULT_AI_PROBABILITIES,
   computeDiagnosisProbabilities
@@ -73,12 +74,9 @@ export function LusDecisionTreePage() {
 
   // What the user did on this page: { values, analysisId }. Values are null after going back to the AI result.
   const [draft, setDraft] = useState(null);
-  const adjustedProbs = draft ? draft.values : adjustment?.nodeProbabilities;
-  // A change made before the analysis finished was never saved for it
-  const isUnsavedDraft = Boolean(draft?.values) && (!analysisId || draft.analysisId !== analysisId);
-  const isSimulated = isUnsavedDraft || analysis.status === "none";
-  const isAdjusted = !isSimulated && Boolean(adjustedProbs);
-  const nodeProbs = adjustedProbs || analysis.nodeProbabilities || DEFAULT_AI_PROBABILITIES;
+  const { nodeProbs, isAdjusted, isSimulated } = resolveShownValues({ draft, analysis, adjustment });
+  // Until the result is there, a change would start from default values
+  const isWaiting = analysis.status === "loading" || analysis.status === "running";
   const saveStatus = isSimulated ? "unsaved" : autosave.status;
   // Default values must never look like a result while the AI is running or has failed
   const hasValues = isSimulated || analysis.status === "completed";
@@ -168,7 +166,7 @@ export function LusDecisionTreePage() {
         ) : null}
 
         <div className="lus-header-actions">
-          {analysisId && adjustedProbs ? (
+          {isAdjusted ? (
             <button type="button" className="lus-button" onClick={handleBackToAi}>
               Back to AI result
             </button>
@@ -212,6 +210,13 @@ export function LusDecisionTreePage() {
               <h2>AI analysis failed</h2>
               <p>No probabilities are available for this examination. Run the analysis again, or use the simulator.</p>
             </>
+          ) : analysis.status === "unavailable" ? (
+            <>
+              <h2>Could not load the saved result</h2>
+              <button type="button" className="lus-button" onClick={analysis.retry}>
+                Try again
+              </button>
+            </>
           ) : (
             <h2>{analysis.status === "loading" ? "Loading the saved result…" : "AI analysis is running…"}</h2>
           )}
@@ -228,7 +233,8 @@ export function LusDecisionTreePage() {
           // Default values must not be saved as the doctor's result
           onReset={analysisId ? handleBackToAi : () => handleApplyScenario(DEFAULT_AI_PROBABILITIES)}
           resetLabel={analysisId ? "Back to AI result" : undefined}
-          isResetDisabled={Boolean(analysisId) && !adjustedProbs}
+          isResetDisabled={Boolean(analysisId) && !isAdjusted}
+          isDisabled={isWaiting}
         />
       </section>
     </div>

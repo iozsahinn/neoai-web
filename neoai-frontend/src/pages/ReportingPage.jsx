@@ -561,6 +561,11 @@ function ReportContent({ report, patientId, examinationId, examination }) {
                 <div key={section.title}>
                   <h3 className="report-classification-title">{section.title}</h3>
                   <p className="report-section-copy" role="status">{section.note}</p>
+                  {analysis.status === "unavailable" ? (
+                    <button type="button" className="report-button" onClick={analysis.retry}>
+                      Try again
+                    </button>
+                  ) : null}
                   {section.rows.length > 0 ? (
                     <div className="report-table-wrap">
                       <table className="report-table">

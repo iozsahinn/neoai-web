@@ -449,6 +449,17 @@
   margin: 18px 0 24px;
 }
 
+.lus-sim-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.lus-sim-fields:disabled {
+  opacity: 0.5;
+}
+
 .lus-sliders-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));

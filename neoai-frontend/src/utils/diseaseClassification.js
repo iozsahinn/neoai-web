@@ -5,7 +5,8 @@ const STATUS_NOTES = {
   none: "No AI result",
   loading: "Loading the saved result…",
   running: "AI analysis is running…",
-  failed: "AI analysis failed"
+  failed: "AI analysis failed",
+  unavailable: "Could not load the saved result"
 };
 
 const CLIP_NOTES = {

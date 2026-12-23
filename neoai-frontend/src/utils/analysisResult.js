@@ -42,7 +42,7 @@ export function sourceLabel({ isSimulated, isAdjusted, isMock }) {
 /** Turns the backend's analysis into what the pages show. The doctor's values never replace the AI's. */
 export function toAnalysisResult(dto) {
   if (dto.status === "FAILED") {
-    return { status: "failed", nodeProbabilities: null, isMock: false };
+    return { status: "failed", nodeProbabilities: null, isMock: false, createdAt: dto.createdAt };
   }
   if (dto.status !== "COMPLETED") {
     return { status: "running", nodeProbabilities: null, isMock: false };
