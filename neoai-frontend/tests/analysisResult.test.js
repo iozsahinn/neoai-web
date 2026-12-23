@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { extractNodeProbabilities, findAnalysisId, missingRegionsNote, sourceLabel } from "../src/utils/analysisResult.js";
+import {
+  extractNodeProbabilities,
+  findAnalysisId,
+  formatDateTime,
+  missingRegionsNote,
+  sourceLabel,
+  summarizeResult,
+  toAnalysisResult
+} from "../src/utils/analysisResult.js";
 import { PRESET_SCENARIOS, computeDiagnosisProbabilities } from "../src/utils/lusDecisionTreeEngine.js";
 
 const values = PRESET_SCENARIOS.rds.values;
@@ -35,10 +43,65 @@ test("label names the source of the shown values", () => {
   assert.equal(sourceLabel({ isSimulated: true, isMock: true }), "Simulated values");
   assert.equal(sourceLabel({ isSimulated: false, isMock: true }), "Mock AI result");
   assert.equal(sourceLabel({ isSimulated: false, isMock: false }), "AI result");
+  assert.equal(sourceLabel({ isSimulated: false, isAdjusted: true, isMock: true }), "Adjusted by doctor");
+  assert.equal(sourceLabel({ isSimulated: true, isAdjusted: true, isMock: true }), "Simulated values");
 });
 
 test("regions the AI did not see are named", () => {
   assert.equal(missingRegionsNote(["R1", "R2", "R3", "R4", "R5", "R6"]), "");
   assert.equal(missingRegionsNote(["R1", "R2", "R4", "R6"]), "Not analysed: R3, R5");
   assert.equal(missingRegionsNote(undefined), "");
+});
+
+const ttn = PRESET_SCENARIOS.ttn.values;
+const adjustedAt = "2026-12-20T07:22:00Z";
+const completedDto = (changes = {}) => ({
+  analysisUuid: "a1",
+  status: "COMPLETED",
+  createdAt: "2026-12-20T07:15:00Z",
+  resultData: { isMock: true, nodeProbabilities: values, analyzedRegions: ["R1"], clipVersions: { R1: "v1" } },
+  adjustment: null,
+  ...changes
+});
+const adjustedDto = completedDto({ adjustment: { nodeProbabilities: ttn, adjustedBy: "A B", adjustedAt } });
+
+test("adjustment is kept apart from the AI result", () => {
+  const result = toAnalysisResult(adjustedDto);
+  assert.equal(result.status, "completed");
+  assert.equal(result.analysisId, "a1");
+  assert.deepEqual(result.clipVersions, { R1: "v1" });
+  assert.deepEqual(result.nodeProbabilities, values);
+  assert.deepEqual(result.adjustment, { nodeProbabilities: ttn, adjustedBy: "A B", adjustedAt });
+});
+
+test("missing or broken adjustment leaves the AI result usable", () => {
+  assert.equal(toAnalysisResult(completedDto()).adjustment, null);
+  const broken = toAnalysisResult(completedDto({ adjustment: { nodeProbabilities: { bProfile: 2 }, adjustedBy: "A B" } }));
+  assert.equal(broken.adjustment, null);
+  assert.equal(broken.status, "completed");
+});
+
+test("unfinished, failed and broken analyses are not results", () => {
+  assert.equal(toAnalysisResult({ status: "PROCESSING" }).status, "running");
+  assert.equal(toAnalysisResult({ status: "FAILED" }).status, "failed");
+  assert.equal(toAnalysisResult(completedDto({ resultData: {} })).status, "failed");
+});
+
+test("summary names the AI and the doctor's diagnosis", () => {
+  assert.deepEqual(summarizeResult(toAnalysisResult(adjustedDto)), {
+    ai: "RDS 80%",
+    source: "Mock AI result",
+    doctor: "Doctor: TTN 67%"
+  });
+  assert.equal(summarizeResult(toAnalysisResult(completedDto())).doctor, null);
+  assert.equal(summarizeResult(toAnalysisResult({ status: "FAILED" })), null);
+});
+
+test("dates are shown in the doctor's time zone", () => {
+  const previous = process.env.TZ;
+  process.env.TZ = "Europe/Istanbul";
+  assert.equal(formatDateTime("2026-12-20T07:15:00Z"), "20-12-2026 10:15");
+  if (previous === undefined) delete process.env.TZ;
+  else process.env.TZ = previous;
+  assert.equal(formatDateTime(null), "Unknown date");
 });

@@ -271,7 +271,12 @@ function ReportContent({ report, patientId, examinationId, examination }) {
     : 0;
   const overallSeverity = getOverallSeverity(totalScore);
   // Same calculation as the decision tree page, so both always name the same diagnosis
-  const analysis = useAnalysis(findAnalysisId({ patientId, examinationId }, getActiveWorkflowContext()));
+  const analysis = useAnalysis({
+    // Signal reports have no lung examination and no lung analysis
+    patientId: examination ? patientId : null,
+    examinationId,
+    analysisId: findAnalysisId({ patientId, examinationId }, getActiveWorkflowContext())
+  });
   const diagnosisProbabilities = useMemo(
     () => (analysis.nodeProbabilities ? computeDiagnosisProbabilities(analysis.nodeProbabilities).rankedResults : []),
     [analysis.nodeProbabilities]
@@ -279,6 +284,7 @@ function ReportContent({ report, patientId, examinationId, examination }) {
   const isAnalysisRunning = analysis.status === "running";
   const analysisNote = {
     none: "No AI result",
+    loading: "Loading the saved result…",
     running: "AI analysis is running…",
     completed: [
       sourceLabel({ isSimulated: false, isMock: analysis.isMock }),

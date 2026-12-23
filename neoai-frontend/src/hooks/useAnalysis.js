@@ -1,77 +1,85 @@
 import { useEffect, useState } from "react";
-import { getAnalysis } from "../services/analysisApi";
-import { extractNodeProbabilities } from "../utils/analysisResult";
+import { fetchLatestAnalyses, getAnalysis } from "../services/analysisApi";
+import { toAnalysisResult } from "../utils/analysisResult";
 
 const POLL_INTERVAL_MS = 1000;
 const TIMEOUT_MS = 150 * 1000;
 
 const NO_ANALYSIS = { status: "none", nodeProbabilities: null, isMock: false };
-const RUNNING = { status: "running", nodeProbabilities: null, isMock: false };
+const LOADING = { status: "loading", nodeProbabilities: null, isMock: false };
 const FAILED = { status: "failed", nodeProbabilities: null, isMock: false };
 
-function toResult(analysis) {
-  if (analysis.status === "FAILED") {
-    return FAILED;
-  }
-  if (analysis.status !== "COMPLETED") {
-    return RUNNING;
-  }
-
-  const nodeProbabilities = extractNodeProbabilities(analysis.resultData);
-  return nodeProbabilities
-    ? {
-        status: "completed",
-        nodeProbabilities,
-        isMock: analysis.resultData.isMock !== false,
-        analyzedRegions: analysis.resultData.analyzedRegions
+async function pollUntilFinished(analysisId, isCurrent, onRunning) {
+  const deadline = Date.now() + TIMEOUT_MS;
+  while (isCurrent() && Date.now() < deadline) {
+    try {
+      const result = toAnalysisResult(await getAnalysis(analysisId));
+      if (result.status !== "running") {
+        return result;
       }
-    : FAILED;
+      onRunning(result);
+    } catch (error) {
+      // A refused request will not succeed later; a lost connection might
+      if (error.response && error.response.status < 500) {
+        return FAILED;
+      }
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, POLL_INTERVAL_MS));
+  }
+  return FAILED;
 }
 
-/** Follows an AI analysis until it finishes. Status: "none", "running", "completed" or "failed". */
-export function useAnalysis(analysisId) {
-  const [state, setState] = useState({ analysisId: null, result: NO_ANALYSIS });
+async function findPreviousResult(patientId, examinationId) {
+  try {
+    return (await fetchLatestAnalyses(patientId)).get(examinationId) || NO_ANALYSIS;
+  } catch {
+    // Not the same as "never analysed"
+    return FAILED;
+  }
+}
+
+/**
+ * The result that counts for an examination: the given analysis once it finishes, otherwise the last
+ * completed one. Status: "none", "loading", "running", "completed" or "failed".
+ * `isPreviousResult` is true when the given analysis failed and an earlier result is shown instead.
+ */
+export function useAnalysis({ patientId, examinationId, analysisId }) {
+  const key = [patientId, examinationId, analysisId].join("|");
+  const [state, setState] = useState({ key: "", result: LOADING });
+  const hasTarget = Boolean(patientId && examinationId);
 
   useEffect(() => {
-    if (!analysisId) {
+    if (!hasTarget) {
       return undefined;
     }
 
     let isCurrent = true;
-    let timerId;
-    const deadline = Date.now() + TIMEOUT_MS;
+    const show = (result) => isCurrent && setState({ key, result });
 
-    async function poll() {
-      let result = RUNNING;
-      try {
-        result = toResult(await getAnalysis(analysisId));
-      } catch (error) {
-        // A refused request will not succeed later; a lost connection might
-        if (error.response && error.response.status < 500) {
-          result = FAILED;
-        }
-      }
-
-      if (!isCurrent) {
+    async function load() {
+      const latest = analysisId ? await pollUntilFinished(analysisId, () => isCurrent, show) : NO_ANALYSIS;
+      if (latest.status === "completed" || !isCurrent) {
+        show(latest);
         return;
       }
-      if (result === RUNNING && Date.now() < deadline) {
-        timerId = window.setTimeout(poll, POLL_INTERVAL_MS);
-        return;
+      const previous = await findPreviousResult(patientId, examinationId);
+      const hasFailed = latest.status === "failed";
+      if (previous.status === "completed") {
+        show({ ...previous, isPreviousResult: hasFailed });
+      } else {
+        show(hasFailed ? FAILED : previous);
       }
-      setState({ analysisId, result: result === RUNNING ? FAILED : result });
     }
 
-    poll();
+    load();
 
     return () => {
       isCurrent = false;
-      window.clearTimeout(timerId);
     };
-  }, [analysisId]);
+  }, [analysisId, examinationId, hasTarget, key, patientId]);
 
-  if (!analysisId) {
+  if (!hasTarget) {
     return NO_ANALYSIS;
   }
-  return state.analysisId === analysisId ? state.result : RUNNING;
+  return state.key === key ? state.result : LOADING;
 }

@@ -21,9 +21,13 @@ export function LusDecisionTreePage() {
 
   const report = useMemo(() => getReportById(reportId), [reportId]);
   const workflowContext = getActiveWorkflowContext();
-  const { patientId, examinationId } = resolveReportTarget(location.state, workflowContext, report);
+  const { patientId, examinationId, isLus } = resolveReportTarget(location.state, workflowContext, report);
   const patient = useMemo(() => findPatientById(patientId || ""), [patientId]);
-  const analysis = useAnalysis(findAnalysisId({ patientId, examinationId }, workflowContext));
+  const analysis = useAnalysis({
+    patientId: isLus ? patientId : null,
+    examinationId,
+    analysisId: findAnalysisId({ patientId, examinationId }, workflowContext)
+  });
 
   // null while the AI result is shown; set once the user moves a slider or picks a scenario
   const [simulatedProbs, setSimulatedProbs] = useState(null);
@@ -133,7 +137,7 @@ export function LusDecisionTreePage() {
               <p>No probabilities are available for this examination. Run the analysis again, or use the simulator.</p>
             </>
           ) : (
-            <h2>AI analysis is running…</h2>
+            <h2>{analysis.status === "loading" ? "Loading the saved result…" : "AI analysis is running…"}</h2>
           )}
         </section>
       )}
