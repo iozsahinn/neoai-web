@@ -1,4 +1,12 @@
-import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import boldFont from "../assets/fonts/DejaVuSansCondensed-Bold.ttf";
+import regularFont from "../assets/fonts/DejaVuSansCondensed.ttf";
+
+// The built-in Helvetica has no ı, ş, ğ or İ and prints other characters instead
+Font.register({
+  family: "DejaVu Sans Condensed",
+  fonts: [{ src: regularFont }, { src: boldFont, fontWeight: 700 }]
+});
 
 const styles = StyleSheet.create({
   page: {
@@ -7,7 +15,7 @@ const styles = StyleSheet.create({
     paddingBottom: 36,
     fontSize: 10,
     color: "#122033",
-    fontFamily: "Helvetica"
+    fontFamily: "DejaVu Sans Condensed"
   },
   title: {
     fontSize: 24,
