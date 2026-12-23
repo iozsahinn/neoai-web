@@ -15,6 +15,13 @@ docker compose up -d --build
 docker compose --profile seed run --rm pacs-seed
 ```
 
+Saved analysis results stay in the database across restarts. To start testing without them, clear them before starting. This permanently deletes every analysis result, including the doctor's changes, and keeps users, examinations and videos:
+
+```powershell
+docker compose run --rm reset-analyses
+docker compose up -d --build
+```
+
 The backend (8080) and PostgreSQL (5432) accept connections from your network. The other services only accept connections from this computer.
 
 | Service | Address |

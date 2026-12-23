@@ -20,6 +20,10 @@ async function pollUntilFinished(analysisId, isCurrent, onRunning) {
       onRunning(result);
       outcome = FAILED;
     } catch (error) {
+      // The tab can remember an analysis that was deleted since; that is the same as not having one
+      if (error.response?.status === 404) {
+        return null;
+      }
       // A refused request will not succeed later; a lost connection might
       if (error.response && error.response.status < 500) {
         return UNAVAILABLE;

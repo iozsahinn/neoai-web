@@ -29,7 +29,7 @@ Kullanıcıyla Türkçe konuş; yaptığın değişiklikleri nedenleriyle, öğr
 - Ağaçtaki değişiklikler kendiliğinden kaydolur (`utils/autosave.js`, `useAdjustmentAutosave.js`). Raporda "Doctor's result" olarak AI sonucundan ayrı görünür.
 - Oynatılamayan bölge AI'a gönderilmez; rapor bunu `analyzedRegions` alanından "Not analysed: …" diye yazar.
 
-**Gerçek ve mock ayrımı:** Giriş, profil, kullanıcı yönetimi, ultrason muayeneleri, videolar ve AI analizi backend'e bağlı. Hasta adı ve demografik bilgiler, bölge başına RDS skoru ve B-line sayısı, nabız oksimetresi ve EKG verisi `src/services/mockApi.js` ile `src/data/mockData.js` dosyalarından gelir. AI sonucu mock modülden gelir ve ekranda öyle etiketlenir. `systemApi.js` içindeki `/api/health` ve `/api/logs` uçları backend'de yok.
+**Gerçek ve mock ayrımı:** Giriş, profil, kullanıcı yönetimi, ultrason muayeneleri, videolar ve AI analizi backend'e bağlı. Hasta adı ve demografik bilgiler, bölge başına RDS skoru ve B-line sayısı, nabız oksimetresi ve EKG verisi `src/services/mockApi.js` ile `src/data/mockData.js` dosyalarından gelir. AI sonucu mock modülden gelir; karar ağacında ve raporda öyle etiketlenir, muayene listesinde etiketlenmez. `systemApi.js` içindeki `/api/health` ve `/api/logs` uçları backend'de yok.
 
 ## Çalıştırma
 
@@ -54,6 +54,7 @@ npm.cmd run build
 ```
 
 - Servisler `restart: unless-stopped` ile çalışır: Docker açılınca kendiliğinden başlar, elle durdurulan servis kapalı kalır. Videolar ve veritabanı volume'da olduğu için yeniden başlatmada ve `docker compose down` sonrasında korunur; örnekleri tekrar yüklemek gerekmez.
+- Analiz sonuçları da korunur. Teste sonuçsuz başlamak için önce `docker compose run --rm reset-analyses` çalıştırılır; bütün sonuçları ve doktor değişikliklerini kalıcı siler.
 - Portlar: Orthanc 8043 (web, kullanıcı `gateway`) ve 4243 (DICOM), aracı modül 8090, AI modülü 8001. Hepsi yalnızca bu bilgisayardan erişilir.
 - Önceden kurulmuş veritabanına `backend/docker/postgres/migrations/` içindeki betikler uygulanmalı.
 - Demo hesapları `backend/DOCKER.md` içinde.

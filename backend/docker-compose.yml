@@ -87,6 +87,23 @@ services:
     depends_on:
       - orthanc
 
+  # Test için: kayıtlı analiz sonuçlarını siler, başka veriye dokunmaz.
+  # Yalnızca istenince çalışır: docker compose run --rm reset-analyses
+  reset-analyses:
+    image: postgres:16
+    profiles: ["reset"]
+    environment:
+      PGPASSWORD: 12345
+    # Veritabanı yeni açılıyorsa hazır olmasını en fazla 60 sn bekler
+    command:
+      - sh
+      - -c
+      - >-
+        timeout 60 sh -c 'until pg_isready -q -h postgres; do sleep 1; done' &&
+        psql -h postgres -U postgres -d neoai_db -c 'DELETE FROM us_ai_analyses'
+    depends_on:
+      - postgres
+
 volumes:
   postgres_data:
   orthanc_data:
