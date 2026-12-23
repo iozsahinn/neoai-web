@@ -4,7 +4,9 @@ import com.backend.pacs.dto.ExaminationDetailDTO;
 import com.backend.pacs.dto.ExaminationSummaryDTO;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /** Muayenelerin kaynağı PACS'tır; videolar muayene açılınca SSD'ye alınır. */
@@ -53,6 +55,14 @@ public class ExaminationService {
     public ExaminationReference locate(String patientId, String examinationId) {
         GatewayStudy study = find(patientId, examinationId);
         return new ExaminationReference(study.studyUid(), study.dateTime());
+    }
+
+    /** Hastanın muayene kimlikleri ve PACS'taki karşılıkları, PACS sırasıyla. */
+    public Map<String, String> studyUidsByExaminationId(String patientId) {
+        List<GatewayStudy> studies = studiesOf(patientId);
+        Map<String, String> studyUids = new LinkedHashMap<>();
+        studies.forEach(study -> studyUids.put(idOf(study, studies), study.studyUid()));
+        return studyUids;
     }
 
     public AnalysisInput prepareForAnalysis(String patientId, String examinationId) {

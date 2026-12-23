@@ -1,6 +1,7 @@
 package com.backend.ai.analysis.model.entity;
 
 import com.backend.model.entity.HealthDataType;
+import com.backend.model.entity.User;
 import com.backend.model.entity.UsExamination;
 import com.backend.model.entity.UsExaminationRegion;
 import jakarta.persistence.*;
@@ -56,6 +57,16 @@ public class UsAiAnalysis implements AiAnalysis {
 
     @JdbcTypeCode(SqlTypes.JSON) // Hibernate 6+ ile gelen modern yöntem
     private Map<String, Object> resultData;
+
+    // Doktorun simülatörde değiştirdiği değerler. AI sonucu resultData içinde değişmeden kalır.
+    @JdbcTypeCode(SqlTypes.JSON)
+    private Map<String, Double> adjustedProbabilities;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "adjusted_by_user_id")
+    private User adjustedBy;
+
+    private LocalDateTime adjustedAt;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;

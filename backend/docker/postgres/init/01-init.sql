@@ -77,6 +77,10 @@ CREATE TABLE IF NOT EXISTS us_ai_analyses (
     patient_id BIGINT,
     status VARCHAR(32),
     result_data JSONB,
+    -- Doktorun simülatörde değiştirdiği değerler. AI sonucu result_data içinde değişmeden kalır.
+    adjusted_probabilities JSONB,
+    adjusted_by_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    adjusted_at TIMESTAMP,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP
 );

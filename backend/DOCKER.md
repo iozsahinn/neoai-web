@@ -47,10 +47,11 @@ Seeded baseline catalog data:
   - `GAUSSIAN_BLUR`
 - default per-user ultrasound preprocessing settings for all seeded users
 
-If your database was created before 2026-12-23, update the table first (keeps all data):
+If your database was created before the saved analysis results were added, update the tables first (keeps all data):
 
 ```powershell
 Get-Content docker/postgres/migrations/2026-12-23-study-instance-uid.sql | docker exec -i neoai-postgres psql -U postgres -d neoai_db
+Get-Content docker/postgres/migrations/2026-12-23-analysis-adjustments.sql | docker exec -i neoai-postgres psql -U postgres -d neoai_db
 ```
 
 The seed SQL only runs when the Postgres volume is created for the first time. If you already have an older local volume and want to seed these users again, note that `down -v` also deletes everything stored in PACS:
