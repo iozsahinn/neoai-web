@@ -27,5 +27,33 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
 
+  # PACS: ultrason videolarının asıl kaydı (DICOM)
+  orthanc:
+    image: orthancteam/orthanc@sha256:d2705f2c56547e55ce9bc2250fd22d05d326493b3f3d9fa191ecb7db8ca6b5a2
+    container_name: neoai-orthanc
+    restart: unless-stopped
+    environment:
+      ORTHANC__AUTHENTICATION_ENABLED: "true"
+      ORTHANC__REGISTERED_USERS: '{"gateway":"${ORTHANC_PASSWORD:?backend/.env eksik}"}'
+      ORTHANC__DICOM_AET: "NEOAI"
+    ports:
+      - "127.0.0.1:8043:8042"
+      - "127.0.0.1:4243:4242"
+    volumes:
+      - orthanc_data:/var/lib/orthanc/db
+
+  # Örnek videoları PACS'a yükler: docker compose --profile seed run --rm pacs-seed
+  pacs-seed:
+    build: ../pacs_gateway
+    image: neoai-pacs-gateway
+    profiles: ["seed"]
+    command: ["python", "seed/load_samples.py"]
+    environment:
+      ORTHANC_URL: http://orthanc:8042
+      ORTHANC_PASSWORD: ${ORTHANC_PASSWORD:?backend/.env eksik}
+    depends_on:
+      - orthanc
+
 volumes:
   postgres_data:
+  orthanc_data:
