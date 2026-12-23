@@ -21,6 +21,11 @@ Kullanıcıyla Türkçe konuş; yaptığın değişiklikleri nedenleriyle, öğr
 
 **Video akışı:** Orthanc → aracı modül → SSD → ekran ve AI modülü. Backend yalnızca link taşır; video verisi backend'den geçmemeli, Orthanc tarayıcıya açılmamalı.
 
+- Asıl kayıt PACS'tadır (`orthanc_data` volume'u). SSD'deki kopya (`pacs_cache`) geçicidir; bir süre kullanılmazsa silinir, muayene açılınca yeniden çekilir.
+- Muayene kimliği accession number'dır; boşsa, URL'ye uygun değilse ya da hastada tekrar ediyorsa yerine StudyInstanceUID kullanılır (`ExaminationService.idOf`). Hasta kimliğinde büyük/küçük harf ayrılır.
+- Videonun `version` alanı PACS'taki kaydın kimliğidir. Değişirse frontend eski kareleri ve AI sonucunu siler, doktoru uyarır (`examinationApi.js`, `ExaminationGate.jsx`). Eski kareyle yeni AI sonucu bir arada gösterilmemeli.
+- Oynatılamayan bölge AI'a gönderilmez; rapor bunu `analyzedRegions` alanından "Not analysed: …" diye yazar.
+
 **Gerçek ve mock ayrımı:** Giriş, profil, kullanıcı yönetimi, ultrason muayeneleri, videolar ve AI analizi backend'e bağlı. Hasta adı ve demografik bilgiler, bölge başına RDS skoru ve B-line sayısı, nabız oksimetresi ve EKG verisi `src/services/mockApi.js` ile `src/data/mockData.js` dosyalarından gelir. AI sonucu mock modülden gelir ve ekranda öyle etiketlenir. `systemApi.js` içindeki `/api/health` ve `/api/logs` uçları backend'de yok.
 
 ## Çalıştırma
@@ -45,6 +50,7 @@ npm.cmd run dev
 npm.cmd run build
 ```
 
+- Servisler `restart: unless-stopped` ile çalışır: Docker açılınca kendiliğinden başlar, elle durdurulan servis kapalı kalır. Videolar ve veritabanı volume'da olduğu için yeniden başlatmada ve `docker compose down` sonrasında korunur; örnekleri tekrar yüklemek gerekmez.
 - Portlar: Orthanc 8043 (web, kullanıcı `gateway`) ve 4243 (DICOM), aracı modül 8090, AI modülü 8001. Hepsi yalnızca bu bilgisayardan erişilir.
 - 2026-12-23'ten önce kurulmuş veritabanına `backend/docker/postgres/migrations/` içindeki betik uygulanmalı.
 - Demo hesapları `backend/DOCKER.md` içinde.
