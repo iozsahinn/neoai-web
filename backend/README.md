@@ -7,12 +7,12 @@ This backend is a Spring Boot application and uses Java SDK 21.
 - Java SDK 21
 - Docker Desktop
 
-## Start PostgreSQL with Docker
+## Start the services with Docker
 
-From the `backend` directory run:
+First create `.env` as described in [DOCKER.md](DOCKER.md). Then, from the `backend` directory, start everything except the backend itself:
 
 ```powershell
-docker compose up -d
+docker compose up -d --build postgres orthanc pacs-gateway ai-module
 ```
 
 This starts PostgreSQL with:
@@ -21,7 +21,7 @@ This starts PostgreSQL with:
 - user: `postgres`
 - password: `12345`
 
-If you need a fresh local database with the current seed data, run:
+If you need a fresh local database with the current seed data, run the commands below. `down -v` also deletes everything stored in PACS:
 
 ```powershell
 docker compose down -v

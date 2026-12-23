@@ -2,9 +2,25 @@
 
 Start the backend application and PostgreSQL database from the `backend` directory:
 
+1. Copy `.env.example` to `.env` and set each of the three values to a long random text.
+2. Start everything:
+
 ```powershell
 docker compose up -d --build
 ```
+
+3. Load the sample ultrasound videos into PACS (once; running it again adds nothing):
+
+```powershell
+docker compose --profile seed run --rm pacs-seed
+```
+
+| Service | Address (this computer only) |
+|---|---|
+| Backend | `http://localhost:8080` |
+| Orthanc (PACS) | `http://localhost:8043`, user `gateway`, password `ORTHANC_PASSWORD` from `.env`; DICOM port `4243` |
+| PACS gateway | `http://localhost:8090` |
+| Mock AI module | `http://localhost:8001` |
 
 This starts PostgreSQL on `localhost:5432` with:
 
@@ -29,7 +45,13 @@ Seeded baseline catalog data:
   - `GAUSSIAN_BLUR`
 - default per-user ultrasound preprocessing settings for all seeded users
 
-The seed SQL only runs when the Postgres volume is created for the first time. If you already have an older local volume and want to seed these users again:
+If your database was created before 2026-12-23, add the new column first (keeps all data):
+
+```powershell
+Get-Content docker/postgres/migrations/2026-12-23-study-instance-uid.sql | docker exec -i neoai-postgres psql -U postgres -d neoai_db
+```
+
+The seed SQL only runs when the Postgres volume is created for the first time. If you already have an older local volume and want to seed these users again, note that `down -v` also deletes everything stored in PACS:
 
 ```powershell
 docker compose down -v

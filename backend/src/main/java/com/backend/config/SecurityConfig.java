@@ -34,7 +34,6 @@ public class SecurityConfig {
                         // Bu uçların tamamı akciğer ultrasonu verisi okur veya yazar
                         .requestMatchers(
                                 "/api/v1/examinations/**",
-                                "/api/v1/assets/**",
                                 "/api/v1/ai-analysis/**"
                         ).hasAuthority(HealthDataType.ULTRASOUND.authority())
                         .anyRequest().authenticated() // Diğer her şey için token lazım

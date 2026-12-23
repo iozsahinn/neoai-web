@@ -86,11 +86,6 @@ export function findPatientById(patientId) {
   return patients.find((patient) => patient.id.toLowerCase() === patientId.trim().toLowerCase()) || null;
 }
 
-export function getExaminationByIds(patientId, examinationId) {
-  const patient = findPatientById(patientId);
-  return patient?.examinations.find((examination) => examination.id === examinationId) || null;
-}
-
 export function getReportById(reportId) {
   return mockReports.find((report) => report.id === reportId) || null;
 }
