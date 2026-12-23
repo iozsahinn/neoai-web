@@ -4,9 +4,12 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { ReportPdfDocument } from "../components/ReportPdfDocument";
 import { aiRegionResults } from "../data/mockData";
 import { useAuth } from "../context/AuthContext";
-import { findPatientById, getExaminationByIds, getReportById } from "../services/mockApi";
+import { ExaminationGate } from "../components/ExaminationGate";
+import { findPatientById, getReportById } from "../services/mockApi";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
 import { burnRectanglesOnImage } from "../utils/imageOverlayUtils";
+import { resolveReportTarget } from "../utils/reportTarget";
+import { getActiveWorkflowContext } from "../utils/workflowState";
 
 const regions = ["r1", "r2", "r3", "r4", "r5", "r6"];
 const moduleLabelMap = {
@@ -145,12 +148,33 @@ function highlightedProbability(totalScore, threshold, highValue, lowValue) {
 export function ReportingPage() {
   const { reportId } = useParams();
   const location = useLocation();
-  const { token: user } = useAuth();
   const report = useMemo(() => getReportById(reportId), [reportId]);
-  const patientId = location.state?.patientId || report?.patientId;
-  const examinationId = location.state?.examinationId || report?.examinationId;
+  const { patientId, examinationId, isLus } = resolveReportTarget(location.state, getActiveWorkflowContext(), report);
+
+  if (!report || !isLus) {
+    return <ReportContent report={report} patientId={patientId} examinationId={examinationId} examination={null} />;
+  }
+
+  return (
+    <ExaminationGate patientId={patientId} examinationId={examinationId}>
+      {({ examination }) => (
+        <ReportContent
+          report={report}
+          patientId={patientId}
+          examinationId={examinationId}
+          examination={examination}
+        />
+      )}
+    </ExaminationGate>
+  );
+}
+
+function ReportContent({ report, patientId, examinationId, examination }) {
+  const { reportId } = useParams();
+  const location = useLocation();
+  const { token: user } = useAuth();
   const patient = useMemo(() => findPatientById(patientId), [patientId]);
-  const examination = useMemo(() => getExaminationByIds(patientId, examinationId), [examinationId, patientId]);
+  const scanDate = examination?.date || report?.reportDate;
   const [finalDiagnosis, setFinalDiagnosis] = useState("");
   const [treatmentRecommendation, setTreatmentRecommendation] = useState("");
   const [followUpRecommendation, setFollowUpRecommendation] = useState("");
@@ -285,7 +309,7 @@ export function ReportingPage() {
   const signedBy = user?.fullName || report?.reviewedBy || "Dr. Elif Kaya";
   const patientFields = useMemo(
     () => [
-      { label: "Patient ID:", value: report?.patientId || "-" },
+      { label: "Patient ID:", value: patientId || "-" },
       { label: "Full Name:", value: patient?.name || "-" },
       { label: "Date of Birth:", value: report?.dateOfBirth || "-" },
       { label: "Gestational Age:", value: report?.gestationalAge || "-" },
@@ -293,10 +317,10 @@ export function ReportingPage() {
       { label: "Postnatal Age:", value: report?.postnatalAge || "-" },
       { label: "Clinic (NICU):", value: report?.clinic || "-" },
       { label: "Bed Number:", value: report?.bedNumber || "-" },
-      { label: "Scan Date / Time:", value: report?.reportDate || "-" },
+      { label: "Scan Date / Time:", value: scanDate || "-" },
       { label: "AI Software Version (NeoAI LUS Assistant):", value: report?.softwareVersion || "-" }
     ],
-    [patient?.name, report]
+    [patient?.name, patientId, report, scanDate]
   );
   const selectedIndicationLabels = clinicalIndicationOptions
     .map((option) => ({
@@ -409,7 +433,7 @@ export function ReportingPage() {
               <div className="report-field-list">
                 <div className="report-field-row">
                   <span className="report-field-label">Patient ID:</span>
-                  <span className="report-field-value">{report.patientId}</span>
+                  <span className="report-field-value">{patientId}</span>
                 </div>
                 <div className="report-field-row">
                   <span className="report-field-label">Full Name:</span>
@@ -441,7 +465,7 @@ export function ReportingPage() {
                 </div>
                 <div className="report-field-row">
                   <span className="report-field-label">Scan Date / Time:</span>
-                  <span className="report-field-value">{report.reportDate}</span>
+                  <span className="report-field-value">{scanDate}</span>
                 </div>
                 <div className="report-field-row">
                   <span className="report-field-label">AI Software Version (NeoAI LUS Assistant):</span>

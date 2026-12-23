@@ -31,7 +31,7 @@
 docker build --target test -t neoai-gateway-test pacs_gateway; docker run --rm neoai-gateway-test
 docker build --target test -t neoai-ai-test ai_module; docker run --rm neoai-ai-test
 docker run --rm -v "${PWD}/backend:/app" -v neoai-m2:/root/.m2 -w /app maven:3.9.7-eclipse-temurin-21 mvn -q test
-node --test neoai-frontend/tests/
+node --test "neoai-frontend/tests/*.test.js"
 ```
 
 ## Review Focus

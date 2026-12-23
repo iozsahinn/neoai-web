@@ -1,6 +1,7 @@
 export function RegionVideosSidebar({
   examinationId,
   examinationVideos,
+  unsupportedRegions = [],
   regions,
   activeRegion,
   selectedFrames,
@@ -51,7 +52,7 @@ export function RegionVideosSidebar({
                         </span>
                       ) : null}
                     </div>
-                    <p>{regionVideo?.name || "No video"}</p>
+                    <p>{regionVideo?.name || (unsupportedRegions.includes(region) ? "Unsupported format" : "No video")}</p>
                     <span className={`selection-status${isSelected ? " done" : ""}`}>
                       {isSelected ? "Frame selected" : "Select frame"}
                     </span>

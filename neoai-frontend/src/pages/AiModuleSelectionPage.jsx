@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { AiModuleOptionsSidebar } from "../components/AiModuleOptionsSidebar";
 import { AiViewerToolbar } from "../components/AiViewerToolbar";
 import { SelectedFramesSidebar } from "../components/SelectedFramesSidebar";
 import { ViewerStage } from "../components/ViewerStage";
 import { useViewerHold } from "../hooks/useViewerHold";
 import { useViewerZoom } from "../hooks/useViewerZoom";
-import { getExaminationByIds } from "../services/mockApi";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
 import { resetWorkflowAfterStep, setActiveWorkflowContext } from "../utils/workflowState";
 
@@ -43,14 +42,13 @@ function getMagnifierState(stageRect, imageRect, clientX, clientY, magnifierConf
   };
 }
 
-export function AiModuleSelectionPage() {
+export function AiModuleSelectionPage({ examination }) {
   const { patientId, examinationId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const magnifierPopoverRef = useRef(null);
   const viewerStageRef = useRef(null);
   const previewImageRef = useRef(null);
-  const examination = useMemo(() => getExaminationByIds(patientId, examinationId), [patientId, examinationId]);
   const committedAiModuleStateCacheKey = getCommittedAiModuleStateCacheKey(patientId, examinationId);
   const selectedFrameMap = location.state?.selectedFrames || location.state?.processedFrames || {};
 
@@ -186,19 +184,6 @@ export function AiModuleSelectionPage() {
       window.removeEventListener("mousedown", handlePointerDown);
     };
   }, []);
-
-  if (!examination) {
-    return (
-      <div className="page-stack">
-        <section className="panel">
-          <h2>Examination not found</h2>
-          <Link className="secondary-button" to="/query">
-            Back to query
-          </Link>
-        </section>
-      </div>
-    );
-  }
 
   const activeSelectedFrame = activeRegion ? effectiveFrameMap[activeRegion] || null : null;
   const selectedModuleLabel =

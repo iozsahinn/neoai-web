@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { AppLayout } from "./components/AppLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
@@ -22,6 +22,17 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { ReportingPage } from "./pages/ReportingPage";
 import { LogsPage } from "./pages/LogsPage";
 import { LusDecisionTreePage } from "./pages/LusDecisionTreePage";
+import { ExaminationGate } from "./components/ExaminationGate";
+
+function ExaminationRoute({ page: Page }) {
+  const { patientId, examinationId } = useParams();
+
+  return (
+    <ExaminationGate patientId={patientId} examinationId={examinationId}>
+      {({ examination, refresh }) => <Page examination={examination} onLinkError={refresh} />}
+    </ExaminationGate>
+  );
+}
 
 function App() {
   return (
@@ -42,11 +53,11 @@ function App() {
           <Route path="query" element={<PatientQueryWorkflowPage />} />
           <Route path="query-pulse-oximeter" element={<PatientQueryPulseOximeterPage />} />
           <Route path="query-ecg-pulse-oximeter" element={<PatientQueryEcgPulseOximeterPage />} />
-          <Route path="selection/:patientId/:examinationId" element={<DataSelectionPage />} />
-          <Route path="preprocessing/:patientId/:examinationId" element={<DataPreprocessingPage />} />
+          <Route path="selection/:patientId/:examinationId" element={<ExaminationRoute page={DataSelectionPage} />} />
+          <Route path="preprocessing/:patientId/:examinationId" element={<ExaminationRoute page={DataPreprocessingPage} />} />
           <Route path="preprocessing-pulse-oximeter/:patientId/:examinationId" element={<DataPreprocessingPulseOximeterPage />} />
           <Route path="preprocessing-ecg-pulse-oximeter/:patientId/:examinationId" element={<DataPreprocessingEcgPulseOximeterPage />} />
-          <Route path="ai-module/:patientId/:examinationId" element={<AiModuleSelectionPage />} />
+          <Route path="ai-module/:patientId/:examinationId" element={<ExaminationRoute page={AiModuleSelectionPage} />} />
           <Route path="ai-module-pulse-oximeter/:patientId/:examinationId" element={<AiModuleSelectionPulseOximeterPage />} />
           <Route path="ai-module-ecg-pulse-oximeter/:patientId/:examinationId" element={<AiModuleSelectionEcgPulseOximeterPage />} />
           <Route path="results/:reportId" element={<AiResultsPage />} />
