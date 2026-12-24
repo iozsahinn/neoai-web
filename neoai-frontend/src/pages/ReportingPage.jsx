@@ -51,29 +51,6 @@ function readSelectedFramesFromSession(patientId, examinationId) {
   }
 }
 
-function getCommittedAiModuleStateCacheKey(patientId, examinationId) {
-  return `neoai-ai-module-committed:${patientId}:${examinationId}`;
-}
-
-function readSelectedModulesFromSession(patientId, examinationId) {
-  if (!patientId || !examinationId) {
-    return [];
-  }
-
-  try {
-    const rawValue = window.sessionStorage.getItem(getCommittedAiModuleStateCacheKey(patientId, examinationId));
-
-    if (!rawValue) {
-      return [];
-    }
-
-    const parsedValue = JSON.parse(rawValue);
-    return Array.isArray(parsedValue?.selectedModuleIds) ? parsedValue.selectedModuleIds : [];
-  } catch {
-    return [];
-  }
-}
-
 function getFrameImageSource(frameValue) {
   if (!frameValue) {
     return "";
@@ -158,27 +135,7 @@ function ReportContent({ report, patientId, examinationId, examination }) {
     () => readSelectedFramesFromSession(patientId, examinationId),
     [examinationId, patientId]
   );
-  const sessionSelectedModuleIds = useMemo(
-    () => readSelectedModulesFromSession(patientId, examinationId),
-    [examinationId, patientId]
-  );
   const selectedFrameMap = location.state?.processedFrames || location.state?.selectedFrames || sessionSelectedFrameMap;
-  const selectedModuleIds = useMemo(() => {
-    if (Array.isArray(location.state?.selectedModuleIds) && location.state.selectedModuleIds.length > 0) {
-      return location.state.selectedModuleIds;
-    }
-
-    if (location.state?.selectedModuleId) {
-      return [location.state.selectedModuleId];
-    }
-
-    if (sessionSelectedModuleIds.length > 0) {
-      return sessionSelectedModuleIds;
-    }
-
-    return ["rds-score", "b-line"];
-  }, [location.state, sessionSelectedModuleIds]);
-
   const selectedRegions = useMemo(() => {
     const stateRegions = regions.filter((region) => selectedFrameMap[region]);
 
@@ -188,9 +145,6 @@ function ReportContent({ report, patientId, examinationId, examination }) {
 
     return examination?.videos?.map((video) => video.region) || [];
   }, [examination?.videos, selectedFrameMap]);
-
-  const isRdsSelected = selectedModuleIds.includes("rds-score");
-  const isBLineSelected = selectedModuleIds.includes("b-line");
 
   const [annotatedImages, setAnnotatedImages] = useState({});
 
@@ -209,7 +163,7 @@ function ReportContent({ report, patientId, examinationId, examination }) {
             return [region, ""];
           }
 
-          if (isBLineSelected && Array.isArray(rects) && rects.length > 0) {
+          if (Array.isArray(rects) && rects.length > 0) {
             const composite = await burnRectanglesOnImage(baseImg, rects);
             return [region, composite];
           }
@@ -228,7 +182,7 @@ function ReportContent({ report, patientId, examinationId, examination }) {
     return () => {
       isMounted = false;
     };
-  }, [examination?.videos, isBLineSelected, selectedFrameMap, selectedRegions]);
+  }, [examination?.videos, selectedFrameMap, selectedRegions]);
 
   const regionReportRows = useMemo(
     () =>
@@ -242,16 +196,12 @@ function ReportContent({ report, patientId, examinationId, examination }) {
             : null;
         const rawImage = getFrameImageSource(frameData) || matchingVideo?.thumbnail || "";
         const image = annotatedImages[region] || rawImage;
-        const bLineCount = isBLineSelected
-          ? (Array.isArray(frameData?.rectangles)
-              ? frameData.rectangles.length
-              : (regionResult?.b_line_module?.count ?? 0))
-          : "-";
-        const regionScore = isRdsSelected
-          ? (typeof frameData === "object" && frameData !== null && Number.isInteger(frameData.rdsScore)
-              ? frameData.rdsScore
-              : (matchingVideo?.rdsScore ?? regionResult?.rds_score_module?.score ?? 0))
-          : "-";
+        const bLineCount = Array.isArray(frameData?.rectangles)
+          ? frameData.rectangles.length
+          : (regionResult?.b_line_module?.count ?? 0);
+        const regionScore = Number.isInteger(frameData?.rdsScore)
+          ? frameData.rdsScore
+          : (matchingVideo?.rdsScore ?? regionResult?.rds_score_module?.score ?? 0);
 
         return {
           region,
@@ -264,12 +214,10 @@ function ReportContent({ report, patientId, examinationId, examination }) {
           regionScore
         };
       }),
-    [annotatedImages, examination?.videos, isBLineSelected, isRdsSelected, selectedFrameMap, selectedRegions]
+    [annotatedImages, examination?.videos, selectedFrameMap, selectedRegions]
   );
 
-  const totalScore = isRdsSelected
-    ? regionReportRows.reduce((sum, row) => sum + (typeof row.regionScore === "number" ? row.regionScore : 0), 0)
-    : 0;
+  const totalScore = regionReportRows.reduce((sum, row) => sum + row.regionScore, 0);
   const overallSeverity = getOverallSeverity(totalScore);
   // Same calculation as the decision tree page, so both always name the same diagnosis
   const analysis = useAnalysis({
@@ -320,7 +268,6 @@ function ReportContent({ report, patientId, examinationId, examination }) {
         checked: otherClinicalIndication.trim().length > 0,
         value: otherClinicalIndication
       },
-      selectedModuleIds,
       regionRows: regionReportRows,
       classification,
       classificationNotice,
@@ -341,7 +288,6 @@ function ReportContent({ report, patientId, examinationId, examination }) {
       otherClinicalIndication,
       overallSeverity.label,
       patientFields,
-      selectedModuleIds,
       regionReportRows,
       report?.title,
       selectedIndicationLabels,
@@ -497,7 +443,7 @@ function ReportContent({ report, patientId, examinationId, examination }) {
 
           <section className="report-section-grid">
             <section className="report-card">
-              <h2 className="report-card-title">3. Selected Module Results by Frame</h2>
+              <h2 className="report-card-title">3. Module Results by Frame</h2>
               <div className="report-region-grid report-region-grid-inline">
                 {regionReportRows.map((row) => (
                   <article className="report-region-card" key={row.region}>
@@ -550,7 +496,6 @@ function ReportContent({ report, patientId, examinationId, examination }) {
             </section>
           </section>
 
-          {isRdsSelected ? (
           <section className="report-table-card">
             <div className="report-card" style={{ background: "transparent", border: "none", paddingBottom: 0 }}>
               <h2 className="report-card-title">4. Disease Classification</h2>
@@ -607,11 +552,10 @@ function ReportContent({ report, patientId, examinationId, examination }) {
               </Link>
             </div>
           </section>
-          ) : null}
 
           <section className="report-section-grid">
             <section className="report-card">
-              <h2 className="report-card-title">{isRdsSelected ? "5. AI Clinical Report" : "4. AI Clinical Report"}</h2>
+              <h2 className="report-card-title">5. AI Clinical Report</h2>
               <p className="report-section-copy">
                 Automatic clinical assessment generated by NeoAI LUS Assistant:
               </p>
@@ -620,7 +564,7 @@ function ReportContent({ report, patientId, examinationId, examination }) {
 
           <section className="report-footer-grid">
             <section className="report-card">
-              <h2 className="report-card-title">{isRdsSelected ? "6. Clinical Assessment (Physician)" : "5. Clinical Assessment (Physician)"}</h2>
+              <h2 className="report-card-title">6. Clinical Assessment (Physician)</h2>
               <div className="report-assessment-block">
                 <label className="report-assessment-row">
                   <span className="report-assessment-label">Final Diagnosis</span>
@@ -656,7 +600,7 @@ function ReportContent({ report, patientId, examinationId, examination }) {
             </section>
 
             <section className="report-card report-approval">
-              <h2 className="report-card-title">{isRdsSelected ? "7. Approval" : "6. Approval"}</h2>
+              <h2 className="report-card-title">7. Approval</h2>
               <div className="report-table-wrap">
                 <table className="report-table report-approval-table">
                   <thead>

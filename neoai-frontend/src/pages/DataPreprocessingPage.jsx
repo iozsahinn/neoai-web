@@ -9,10 +9,11 @@ import { useViewerHold } from "../hooks/useViewerHold";
 import { useVideoFrameExtraction } from "../hooks/useVideoFrameExtraction";
 import { useViewerZoom } from "../hooks/useViewerZoom";
 import { createDefaultPreprocessingOperations, hydratePreprocessingOperations } from "../config/preprocessingOperations";
+import { startAnalysis } from "../services/analysisApi";
 import { notifyUserError } from "../services/errorToastBus";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
 import { applyOperationsToFrame } from "../utils/imageProcessing";
-import { resetWorkflowAfterStep, setActiveWorkflowContext, getActiveWorkflowContext } from "../utils/workflowState";
+import { setActiveWorkflowContext } from "../utils/workflowState";
 
 const regions = ["r1", "r2", "r3", "r4", "r5", "r6"];
 const DEFAULT_MAGNIFIER_CONFIG = { size: 200, zoomFactor: 2 };
@@ -27,10 +28,6 @@ function getExaminationCacheKey(patientId, examinationId) {
 
 function getPreprocessingStateCacheKey(patientId, examinationId) {
   return `neoai-preprocessing:${patientId}:${examinationId}`;
-}
-
-function getCommittedPreprocessingStateCacheKey(patientId, examinationId) {
-  return `neoai-preprocessing-committed:${patientId}:${examinationId}`;
 }
 
 function normalizeRotation(nextRotation) {
@@ -63,7 +60,7 @@ export function DataPreprocessingPage({ examination, refreshExamination }) {
   const initialRegion = examination?.videos[0]?.region || "r1";
   const examinationCacheKey = getExaminationCacheKey(patientId, examinationId);
   const preprocessingStateCacheKey = getPreprocessingStateCacheKey(patientId, examinationId);
-  const committedPreprocessingStateCacheKey = getCommittedPreprocessingStateCacheKey(patientId, examinationId);
+  const isOpenRef = useRef(true);
   const magnifierPopoverRef = useRef(null);
   const viewerStageRef = useRef(null);
   const previewImageRef = useRef(null);
@@ -111,60 +108,19 @@ export function DataPreprocessingPage({ examination, refreshExamination }) {
   const [isApplyPending, setIsApplyPending] = useState(false);
   const [openCvStatus, setOpenCvStatus] = useState("loading");
   const [processingErrorMessage, setProcessingErrorMessage] = useState("");
-  const [committedOperationsSignature, setCommittedOperationsSignature] = useState(() => {
-    const routeOperations = location.state?.preprocessingOperations;
-
-    if (Array.isArray(routeOperations) && routeOperations.length > 0) {
-      return JSON.stringify(hydratePreprocessingOperations(routeOperations));
-    }
-
-    try {
-      const savedCommittedState = window.sessionStorage.getItem(committedPreprocessingStateCacheKey);
-
-      if (!savedCommittedState) {
-        return null;
-      }
-
-      const parsedCommittedState = JSON.parse(savedCommittedState);
-
-      if (Array.isArray(parsedCommittedState?.operations) && parsedCommittedState.operations.length > 0) {
-        return JSON.stringify(hydratePreprocessingOperations(parsedCommittedState.operations));
-      }
-    } catch {
-      return null;
-    }
-
-    return null;
-  });
   const { selectedFrames, setSelectedFrames } = useSelectionSession({
     patientId,
     examinationId,
     initialRegion
   });
 
-  const selectedModuleIds = useMemo(() => {
-    if (Array.isArray(location.state?.selectedModuleIds) && location.state.selectedModuleIds.length > 0) {
-      return location.state.selectedModuleIds;
-    }
-    const context = getActiveWorkflowContext();
-    if (Array.isArray(context?.selectedModuleIds) && context.selectedModuleIds.length > 0) {
-      return context.selectedModuleIds;
-    }
-    try {
-      const savedState = window.sessionStorage.getItem(`neoai-ai-module-committed:${patientId}:${examinationId}`);
-      if (savedState) {
-        const parsed = JSON.parse(savedState);
-        if (Array.isArray(parsed?.selectedModuleIds) && parsed.selectedModuleIds.length > 0) {
-          return parsed.selectedModuleIds;
-        }
-      }
-    } catch {
-      return ["rds-score"];
-    }
-    return ["rds-score"];
-  }, [location.state, patientId, examinationId]);
-
-  const isRdsSelected = selectedModuleIds.includes("rds-score");
+  // Set again on mount: strict mode runs effects twice
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     function handleOpenCvReady() {
@@ -588,31 +544,33 @@ export function DataPreprocessingPage({ examination, refreshExamination }) {
     try {
       const nextProcessedFrames =
         Object.keys(processedFrames).length === selectedRegions.length ? processedFrames : await processAllSelectedFrames();
-      const nextOperationsSignature = JSON.stringify(operations);
       const reportId = location.state?.reportId || "REP-2001";
 
       setProcessedFrames(nextProcessedFrames);
-      setActiveWorkflowContext({ patientId, examinationId, reportId, selectedModuleIds });
 
-      if (committedOperationsSignature !== nextOperationsSignature) {
-        resetWorkflowAfterStep(patientId, examinationId, 4);
-        setCommittedOperationsSignature(nextOperationsSignature);
-
-        try {
-          window.sessionStorage.setItem(
-            committedPreprocessingStateCacheKey,
-            JSON.stringify({
-              operations
-            })
-          );
-        } catch {
-          // Ignore session storage failures and keep the page functional.
-        }
+      // The AI reads the clips that are in PACS now; they must be the ones the doctor has seen
+      const latest = await refreshExamination();
+      if (!latest) {
+        notifyUserError("Could not check the examination in PACS. Try again.");
+        throw new Error("Examination check failed");
+      }
+      if (latest.clipsChanged || !isOpenRef.current) {
+        completeAction(actionLog.id, "FAILED");
+        return;
       }
 
+      // On failure the page stays open and httpClient shows the reason
+      const analysisId = await startAnalysis(patientId, examinationId);
+      if (!isOpenRef.current) {
+        // The doctor moved on, maybe to another examination: do not pull them back
+        completeAction(actionLog.id, "SUCCEEDED");
+        return;
+      }
+      setActiveWorkflowContext({ patientId, examinationId, reportId, analysisId });
+
       completeAction(actionLog.id, "SUCCEEDED");
-      
-      navigate(`/ai-module/${patientId}/${examinationId}`, {
+
+      navigate(`/report/${reportId}`, {
         state: {
           ...location.state,
           activePreprocessingRegion: activeRegion,
@@ -621,8 +579,7 @@ export function DataPreprocessingPage({ examination, refreshExamination }) {
           reportId,
           selectedFrames: selectedFrameMap,
           processedFrames: nextProcessedFrames,
-          preprocessingOperations: operations,
-          selectedModuleIds
+          preprocessingOperations: operations
         }
       });
     } catch (error) {
@@ -789,7 +746,7 @@ export function DataPreprocessingPage({ examination, refreshExamination }) {
             viewerOverlayMessage={viewerOverlayMessage}
             zoomOrigin={zoomOrigin}
             zoomScale={zoomScale}
-            rdsScore={isRdsSelected ? activeSelectedFrame?.rdsScore : null}
+            rdsScore={activeSelectedFrame?.rdsScore}
           />
         </section>
 

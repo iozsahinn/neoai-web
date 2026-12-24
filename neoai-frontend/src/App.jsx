@@ -3,7 +3,6 @@ import { AppLayout } from "./components/AppLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { AdminPanelPage } from "./pages/AdminPanelPage";
-import { AiModuleSelectionPage } from "./pages/AiModuleSelectionPage";
 import { AiModuleSelectionPulseOximeterPage } from "./pages/AiModuleSelectionPulseOximeterPage";
 import { AiModuleSelectionEcgPulseOximeterPage } from "./pages/AiModuleSelectionEcgPulseOximeterPage";
 import { AiResultsPage } from "./pages/AiResultsPage";
@@ -57,7 +56,6 @@ function App() {
           <Route path="preprocessing/:patientId/:examinationId" element={<ExaminationRoute page={DataPreprocessingPage} />} />
           <Route path="preprocessing-pulse-oximeter/:patientId/:examinationId" element={<DataPreprocessingPulseOximeterPage />} />
           <Route path="preprocessing-ecg-pulse-oximeter/:patientId/:examinationId" element={<DataPreprocessingEcgPulseOximeterPage />} />
-          <Route path="ai-module/:patientId/:examinationId" element={<ExaminationRoute page={AiModuleSelectionPage} />} />
           <Route path="ai-module-pulse-oximeter/:patientId/:examinationId" element={<AiModuleSelectionPulseOximeterPage />} />
           <Route path="ai-module-ecg-pulse-oximeter/:patientId/:examinationId" element={<AiModuleSelectionEcgPulseOximeterPage />} />
           <Route path="results/:reportId" element={<AiResultsPage />} />

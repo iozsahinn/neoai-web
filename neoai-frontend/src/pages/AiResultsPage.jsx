@@ -9,6 +9,7 @@ import { useViewerZoom } from "../hooks/useViewerZoom";
 import { getReportById } from "../services/mockApi";
 
 const regions = ["r1", "r2", "r3", "r4", "r5", "r6"];
+const MODULE_IDS = ["rds-score", "b-line"];
 const RESULT_IMAGE_WIDTH = 400;
 const RESULT_IMAGE_HEIGHT = 400;
 const DEFAULT_MAGNIFIER_CONFIG = { size: 200, zoomFactor: 2 };
@@ -62,20 +63,9 @@ export function AiResultsPage() {
   const report = useMemo(() => getReportById(reportId), [reportId]);
   const selectedFrameMap = location.state?.processedFrames || location.state?.selectedFrames || {};
   const selectedRegions = useMemo(() => regions.filter((region) => selectedFrameMap[region]), [selectedFrameMap]);
-  const selectedModuleIds = useMemo(() => {
-    if (Array.isArray(location.state?.selectedModuleIds) && location.state.selectedModuleIds.length > 0) {
-      return location.state.selectedModuleIds;
-    }
-
-    if (location.state?.selectedModuleId) {
-      return [location.state.selectedModuleId];
-    }
-
-    return ["rds-score"];
-  }, [location.state]);
   const [showResultsMenu, setShowResultsMenu] = useState(true);
   const [showSelectedMenu, setShowSelectedMenu] = useState(true);
-  const [enabledModuleIds, setEnabledModuleIds] = useState(selectedModuleIds);
+  const [enabledModuleIds, setEnabledModuleIds] = useState(MODULE_IDS);
   const [activeRegion, setActiveRegion] = useState(selectedRegions[0] || "r1");
   const [imageAspectRatio, setImageAspectRatio] = useState(1.68);
   const [isMagnifierMode, setIsMagnifierMode] = useState(false);
@@ -162,7 +152,7 @@ export function AiResultsPage() {
       <div className="page-stack">
         <section className="panel">
           <h2>No processed frames found</h2>
-          <p>Complete AI module selection before opening AI results.</p>
+          <p>Complete preprocessing before opening AI results.</p>
           <Link className="secondary-button" to="/query">
             Back to query
           </Link>
@@ -338,7 +328,7 @@ export function AiResultsPage() {
     <div className="page-stack selection-page">
       <section className={`selection-layout${showResultsMenu ? "" : " hide-left"}${showSelectedMenu ? "" : " hide-right"}`}>
         <AiResultsModulesSidebar
-          moduleIds={selectedModuleIds}
+          moduleIds={MODULE_IDS}
           enabledModuleIds={enabledModuleIds}
           showMenu={showResultsMenu}
           onClose={() => setShowResultsMenu(false)}

@@ -9,7 +9,6 @@ export function AppLayout() {
   const isWorkspaceRoute =
     location.pathname.startsWith("/selection/") ||
     location.pathname.startsWith("/preprocessing/") ||
-    location.pathname.startsWith("/ai-module/") ||
     location.pathname.startsWith("/results/");
   const isDecisionTreeRoute = location.pathname.startsWith("/decision-tree");
   const isFullWidthRoute = isWorkspaceRoute || isDecisionTreeRoute;
@@ -17,14 +16,12 @@ export function AppLayout() {
     "/query",
     "/selection/",
     "/preprocessing/",
-    "/ai-module/",
     "/results/",
     "/report/",
     "/decision-tree"
   ].some((routePrefix) => location.pathname.startsWith(routePrefix));
   const selectionMatch = matchPath("/selection/:patientId/:examinationId", location.pathname);
   const preprocessingMatch = matchPath("/preprocessing/:patientId/:examinationId", location.pathname);
-  const aiModuleMatch = matchPath("/ai-module/:patientId/:examinationId", location.pathname);
   const resultsMatch = matchPath("/results/:reportId", location.pathname);
   const reportMatch = matchPath("/report/:reportId", location.pathname);
   let workflowMeta = null;
@@ -35,8 +32,6 @@ export function AppLayout() {
     workflowMeta = { currentStep: "selection", context: selectionMatch.params };
   } else if (preprocessingMatch) {
     workflowMeta = { currentStep: "preprocessing", context: preprocessingMatch.params };
-  } else if (aiModuleMatch) {
-    workflowMeta = { currentStep: "ai-module", context: aiModuleMatch.params };
   } else if (resultsMatch) {
     workflowMeta = {
       currentStep: "results",
