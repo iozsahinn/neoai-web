@@ -11,7 +11,7 @@ import { useViewerHold } from "../hooks/useViewerHold";
 import { useVideoFrameExtraction } from "../hooks/useVideoFrameExtraction";
 import { useViewerZoom } from "../hooks/useViewerZoom";
 import { logSimpleAction, ActionTypes, completeAction } from "../services/actionLogger";
-import { resetWorkflowAfterStep, setActiveWorkflowContext, getActiveWorkflowContext } from "../utils/workflowState";
+import { resetWorkflowAfterStep, setActiveWorkflowContext } from "../utils/workflowState";
 import { parseAiBboxLines } from "../utils/imageOverlayUtils";
 
 const regions = ["r1", "r2", "r3", "r4", "r5", "r6"];
@@ -77,29 +77,6 @@ export function DataSelectionPage({ examination, refreshExamination }) {
   const examinationCacheKey = getExaminationCacheKey(patientId, examinationId);
   const committedSelectionStateCacheKey = getCommittedSelectionStateCacheKey(patientId, examinationId);
 
-  const selectedModuleIds = useMemo(() => {
-    if (Array.isArray(location.state?.selectedModuleIds) && location.state.selectedModuleIds.length > 0) {
-      return location.state.selectedModuleIds;
-    }
-    const context = getActiveWorkflowContext();
-    if (Array.isArray(context?.selectedModuleIds) && context.selectedModuleIds.length > 0) {
-      return context.selectedModuleIds;
-    }
-    try {
-      const savedState = window.sessionStorage.getItem(`neoai-ai-module-committed:${patientId}:${examinationId}`);
-      if (savedState) {
-        const parsed = JSON.parse(savedState);
-        if (Array.isArray(parsed?.selectedModuleIds) && parsed.selectedModuleIds.length > 0) {
-          return parsed.selectedModuleIds;
-        }
-      }
-    } catch {
-      return ["rds-score", "b-line"];
-    }
-    return ["rds-score", "b-line"];
-  }, [location.state, patientId, examinationId]);
-  const isBLineSelected = selectedModuleIds.includes("b-line");
-  const isRdsSelected = selectedModuleIds.includes("rds-score");
   const fpsPopoverRef = useRef(null);
   const magnifierPopoverRef = useRef(null);
   const pendingFrameJumpRef = useRef(null);
@@ -184,12 +161,10 @@ export function DataSelectionPage({ examination, refreshExamination }) {
     totalFrames
   });
 
-  const dynamicRectangles = useMemo(() => {
-    if (!isBLineSelected) {
-      return [];
-    }
-    return generateRectanglesForFrame(currentFrame, activeRegion);
-  }, [currentFrame, activeRegion, isBLineSelected]);
+  const dynamicRectangles = useMemo(
+    () => generateRectanglesForFrame(currentFrame, activeRegion),
+    [currentFrame, activeRegion]
+  );
 
   const {
     isHoldMode,
@@ -304,8 +279,8 @@ export function DataSelectionPage({ examination, refreshExamination }) {
       return;
     }
 
-    const currentRectangles = isBLineSelected ? generateRectanglesForFrame(currentFrame, activeRegion) : [];
-    const rdsScore = isRdsSelected ? (activeVideo?.rdsScore ?? 2) : null;
+    const currentRectangles = generateRectanglesForFrame(currentFrame, activeRegion);
+    const rdsScore = activeVideo?.rdsScore ?? 2;
 
     setSelectedFrames((current) => ({
       ...current,
@@ -413,7 +388,7 @@ export function DataSelectionPage({ examination, refreshExamination }) {
       const nextSelectionSignature = JSON.stringify(selectedFrames);
 
       if (committedSelectionSignature !== nextSelectionSignature) {
-        resetWorkflowAfterStep(patientId, examinationId, 3);
+        resetWorkflowAfterStep(patientId, examinationId, 2);
         setCommittedSelectionSignature(nextSelectionSignature);
 
         try {
@@ -428,7 +403,7 @@ export function DataSelectionPage({ examination, refreshExamination }) {
         }
       }
 
-      setActiveWorkflowContext({ patientId, examinationId, selectedModuleIds });
+      setActiveWorkflowContext({ patientId, examinationId });
       completeAction(actionLog.id, "SUCCEEDED");
       
       navigate(`/preprocessing/${patientId}/${examinationId}`, {
@@ -436,8 +411,7 @@ export function DataSelectionPage({ examination, refreshExamination }) {
           ...location.state,
           patientId,
           examinationId,
-          selectedFrames,
-          selectedModuleIds
+          selectedFrames
         }
       });
     } catch (error) {
@@ -616,7 +590,6 @@ export function DataSelectionPage({ examination, refreshExamination }) {
           regions={regions}
           selectedFrames={selectedFrames}
           showVideoMenu={showVideoMenu}
-          showRdsScore={isRdsSelected}
         />
 
         <section className="selection-main panel">
@@ -690,7 +663,7 @@ export function DataSelectionPage({ examination, refreshExamination }) {
             zoomOrigin={zoomOrigin}
             zoomScale={zoomScale}
             customRectangles={dynamicRectangles}
-            rdsScore={isRdsSelected ? (activeVideo?.rdsScore ?? 2) : null}
+            rdsScore={activeVideo?.rdsScore ?? 2}
           />
         </section>
 

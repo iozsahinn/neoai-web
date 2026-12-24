@@ -4,17 +4,10 @@ import {
   extendMaxVisitedStep,
   getActiveWorkflowContext,
   getMaxVisitedStep,
+  getWorkflowSteps,
   getWorkflowStorageKey,
   setActiveWorkflowContext
 } from "../utils/workflowState";
-
-const stepOrder = [
-  { key: "query", label: "Data Query" },
-  { key: "selection", label: "Data Selection" },
-  { key: "preprocessing", label: "Data Preprocessing" },
-  { key: "ai-module", label: "AI Module Selection" },
-  { key: "reporting", label: "Reporting" }
-];
 
 function buildStepHref(stepKey, context, pathname = "") {
   const patientId = context?.patientId;
@@ -60,8 +53,6 @@ function buildStepHref(stepKey, context, pathname = "") {
   switch (stepKey) {
     case "query":
       return "/query";
-    case "ai-module":
-      return patientId && examinationId ? `/ai-module/${patientId}/${examinationId}` : "/query";
     case "selection":
       return patientId && examinationId ? `/selection/${patientId}/${examinationId}` : "/query";
     case "preprocessing":
@@ -75,9 +66,10 @@ function buildStepHref(stepKey, context, pathname = "") {
 
 export function WorkflowSteps({ currentStep, context }) {
   const location = useLocation();
-  const currentIndex = stepOrder.findIndex((step) => step.key === currentStep);
   const [storedContext, setStoredContext] = useState(null);
   const effectiveContext = context ?? storedContext;
+  const steps = getWorkflowSteps(location.pathname, effectiveContext?.examinationId);
+  const currentIndex = steps.findIndex((step) => step.key === currentStep);
 
   useEffect(() => {
     setStoredContext(getActiveWorkflowContext());
@@ -112,7 +104,7 @@ export function WorkflowSteps({ currentStep, context }) {
 
   return (
     <nav className="workflow-nav" aria-label="Workflow steps">
-      {stepOrder.map((step, index) => {
+      {steps.map((step, index) => {
         const isCurrent = step.key === currentStep;
         const isAllowed = index <= maxVisitedIndex;
         const href = buildStepHref(step.key, effectiveContext, location.pathname);

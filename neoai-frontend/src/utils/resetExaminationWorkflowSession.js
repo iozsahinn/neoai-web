@@ -17,14 +17,6 @@ function buildPreprocessingStateKey(patientId, examinationId) {
   return `neoai-preprocessing:${patientId}:${examinationId}`;
 }
 
-function buildCommittedPreprocessingKey(patientId, examinationId) {
-  return `neoai-preprocessing-committed:${patientId}:${examinationId}`;
-}
-
-function buildCommittedAiModuleKey(patientId, examinationId) {
-  return `neoai-ai-module-committed:${patientId}:${examinationId}`;
-}
-
 export function resetExaminationWorkflowSession(patientId, examinationId) {
   if (!patientId || !examinationId) {
     return;
@@ -34,8 +26,6 @@ export function resetExaminationWorkflowSession(patientId, examinationId) {
     buildSelectionStateKey(patientId, examinationId),
     buildCommittedSelectionKey(patientId, examinationId),
     buildPreprocessingStateKey(patientId, examinationId),
-    buildCommittedPreprocessingKey(patientId, examinationId),
-    buildCommittedAiModuleKey(patientId, examinationId),
     getWorkflowStorageKey(patientId, examinationId)
   ];
 

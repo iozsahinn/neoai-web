@@ -14,8 +14,8 @@ Kullanıcıyla Türkçe konuş; yaptığın değişiklikleri nedenleriyle, öğr
 - `pacs_gateway/`: aracı modül (FastAPI). Muayene açılınca videoları Orthanc'tan (PACS) SSD'ye alır, 60 dakikalık imzalı linkle sunar. `seed/` örnek videoları DICOM'a çevirip yükler.
 - `ai_module/`: mock AI modülü (FastAPI). Gerçek modülün uyacağı sözleşme `ai_module/README.md` içinde.
 - `neoai-frontend/`: React 18 + Vite + MUI, düz JavaScript (TypeScript yok).
-  - Rotalar `src/App.jsx` içinde. Akış: sorgu → veri seçimi → ön işleme → AI modülü → sonuç → rapor.
-  - Akışın üç çeşidi var: ultrason (eksiz), `PulseOximeter`, `EcgPulseOximeter`.
+  - Rotalar `src/App.jsx` içinde. Akış: sorgu → veri seçimi → ön işleme → rapor. AI analizi ön işlemenin sonunda başlar.
+  - Akışın üç çeşidi var: ultrason (eksiz), `PulseOximeter`, `EcgPulseOximeter`. AI modülü seçimi ve ayrı sonuç sayfası yalnızca son ikisinde var; ultrasonda bütün modüller her zaman çalışır.
   - `src/services/httpClient.js`: ortak axios istemcisi; token'ı ekler, hataları toast olarak gösterir.
   - `src/utils/lusDecisionTreeEngine.js`: akciğer ultrasonu karar ağacının olasılık hesabı. Çizimi `LusDecisionTreeViewer.jsx` yapar.
 

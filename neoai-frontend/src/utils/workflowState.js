@@ -1,5 +1,24 @@
 const ACTIVE_WORKFLOW_KEY = "neoai-active-workflow";
 
+const LUNG_STEPS = [
+  { key: "query", label: "Data Query" },
+  { key: "selection", label: "Data Selection" },
+  { key: "preprocessing", label: "Data Preprocessing" },
+  { key: "reporting", label: "Reporting" }
+];
+
+const SIGNAL_STEPS = [
+  ...LUNG_STEPS.slice(0, 3),
+  { key: "ai-module", label: "AI Module Selection" },
+  ...LUNG_STEPS.slice(3)
+];
+
+/** Only the pulse oximeter and ECG workflows let the doctor choose an AI module. */
+export function getWorkflowSteps(pathname, examinationId) {
+  const isSignal = /-pulse-oximeter|\/REP-E?PO-/.test(pathname) || /^E?PO_/.test(examinationId || "");
+  return isSignal ? SIGNAL_STEPS : LUNG_STEPS;
+}
+
 export function getWorkflowStorageKey(patientId, examinationId) {
   const safePatientId = patientId || "no-patient";
   const safeExaminationId = examinationId || "no-exam";
@@ -34,7 +53,6 @@ export function setActiveWorkflowContext(context) {
     patientId: context.patientId,
     examinationId: context.examinationId,
     reportId: context.reportId || existing?.reportId || "REP-2001",
-    selectedModuleIds: context.selectedModuleIds || existing?.selectedModuleIds || ["rds-score"],
     // An AI result belongs to one examination and must not follow the doctor to the next one
     analysisId: context.analysisId || (isSameExamination && existing.analysisId) || null
   };

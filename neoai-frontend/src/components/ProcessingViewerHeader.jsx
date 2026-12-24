@@ -151,7 +151,7 @@ export function ProcessingViewerHeader({
         <div className="viewer-header-side viewer-header-side-right">
           <div className="viewer-primary-actions">
             <button className="primary-button" type="button" onClick={onContinue} disabled={!canContinue || isApplyPending}>
-              Continue
+              {isApplyPending ? "Starting…" : "Start AI Analysis"}
             </button>
           </div>
         </div>
